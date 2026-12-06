@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>I'tikaf Ramadhan — Masjid Al-Falah Grand Depok City</title>
+    <link rel="icon" type="image/jpeg" href="Alfalah.jpg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="itikaf.css" />
+    <!-- Library Supabase, QRCode, & SheetJS (Excel rapi HP & Laptop) -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  </head>
+  <body>
+    <!-- Latar Bintang Malam Lailatul Qadar -->
+    <div class="night-sky" aria-hidden="true">
+      <div class="stars"></div>
+      <div class="moon-glow"></div>
+    </div>
+
+    <!-- HEADER MASJID AL-FALAH GDC -->
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-box">
+          <img
+            id="masjidLogo"
+            src="Alfalah.jpg"
+            alt="Logo Masjid Al-Falah GDC"
+          />
+          <div class="brand-text">
+            <span class="badge-ramadhan">✦ Program 10 Malam Terakhir ✦</span>
+            <h1>I'tikaf Lailatul Qadar</h1>
+            <p>Masjid Al-Falah Grand Depok City</p>
+          </div>
+        </div>
+
+        <!-- Navigasi 2 Menu Utama -->
+        <nav class="main-nav" aria-label="Menu Utama">
+          <button
+            id="btnMenuJamaah"
+            class="nav-btn active"
+            onclick="switchMenu('jamaah')"
+          >
+            🕌 Jama'ah
+          </button>
+          <button
+            id="btnMenuAdmin"
+            class="nav-btn"
+            onclick="switchMenu('admin')"
+          >
+            🛡️ Admin
+            <span id="notifBadge" class="notif-badge hidden">0</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Banner Status Batas Waktu Pendaftaran Realtime -->
+      <div class="deadline-banner">
+        <div class="deadline-content">
+          <span
+            >⏳ Batas Pendaftaran:
+            <strong id="displayBatasWaktu">Memuat jadwal...</strong></span
+          >
+          <span id="countdownPendaftaran" class="countdown-pill">--:--:--</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- ==================== MENU JAMA'AH ==================== -->
+      <section id="viewJamaah" class="view-section active">
+        <div id="formClosedNotice" class="alert-closed hidden">
+          <h3>🌙 Pendaftaran I'tikaf Telah Ditutup</h3>
+          <p>
+            Waktu pendaftaran telah berakhir. Silakan hubungi Admin Masjid
+            Al-Falah GDC jika ada keperluan mendesak.
+          </p>
+        </div>
+
+        <form id="formItikaf" class="glass-card">
+          <div class="card-header">
+            <h2>Formulir Pendaftaran Jama'ah I'tikaf</h2>
+            <p>
+              Tanggal Pengisian Otomatis: <strong id="autoTanggalIsi"></strong>
+            </p>
+          </div>
+
+          <!-- 1. Data Penanggung Jawab / Pendaftar Utama -->
+          <div class="form-section">
+            <h3>1. Data Penanggung Jawab / Pendaftar</h3>
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="noWaPj">Nomor WhatsApp Aktif *</label>
+                <div class="input-with-btn">
+                  <input
+                    type="tel"
+                    id="noWaPj"
+                    placeholder="Contoh: 081234567890"
+                    required
+                  />
+                  <button
+                    type="button"
+                    class="btn-secondary-sm"
+                    onclick="cekDataAlumni()"
+                  >
+                    Cek Data Lama
+                  </button>
+                </div>
+                <small class="hint"
+                  >Pernah ikut tahun lalu? Klik "Cek Data Lama" untuk isi
+                  otomatis.</small
+                >
+              </div>
+              <div class="form-group">
+                <label for="namaPj">Nama Penanggung Jawab (PJ) *</label>
+                <input
+                  type="text"
+                  id="namaPj"
+                  placeholder="Nama lengkap penanggung jawab"
+                  required
+                />
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="jkPj">Jenis Kelamin PJ *</label>
+                <select id="jkPj" required>
+                  <option value="Laki-laki">Laki-laki (Ikhwan)</option>
+                  <option value="Perempuan">Perempuan (Akhwat)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="alamatJamaah">Alamat / Cluster GDC *</label>
+                <input
+                  type="text"
+                  id="alamatJamaah"
+                  placeholder="Contoh: Cluster Anggrek 3 Blok B2"
+                  required
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Pilihan Malam I'tikaf -->
+          <div class="form-section">
+            <h3>2. Pilih Malam I'tikaf (Bisa Pilih Lebih Dari Satu) *</h3>
+            <div class="malam-grid" id="malamCheckboxes">
+              <label class="malam-chip"
+                ><input type="checkbox" value="Malam 21" /><span
+                  >Malam 21</span
+                ></label
+              >
+              <label class="malam-chip"
+                ><input type="checkbox" value="Malam 22" /><span
+                  >Malam 22</span
+                ></label
+              >
+              <label class="malam-chip"
+                ><input type="checkbox" value="Malam 23" /><span
+                  >Malam 23</span
+                ></label
+              >
+              <label class="malam-chip"
+                ><input type="checkbox" value="Malam 24" /><span
+                  >Malam 24</span
+                ></label
+              >
+              <label class="malam-chip"
+                ><input type="checkbox" value="Malam 25" /><span
+                  >Malam 25</span
+                ></label
+              >
+              <label class="malam-chip"
+                ><input type="checkbox" value="Malam 26" /><span
+                  >Malam 26</span
+                ></label
+              >
+              <label class="malam-chip"
+                ><input type="checkbox" value="Malam 27" /><span
+                  >Malam 27</span
+                ></label
+              >
+              <label class="malam-chip"
+                ><input type="checkbox" value="Malam 28" /><span
+                  >Malam 28</span
+                ></label
+              >
+              <label class="malam-chip"
+                ><input type="checkbox" value="Malam 29" /><span
+                  >Malam 29</span
+                ></label
+              >
+              <label class="malam-chip"
+                ><input type="checkbox" value="Malam 30" /><span
+                  >Malam 30</span
+                ></label
+              >
+            </div>
+          </div>
+
+          <!-- 3. Daftar Peserta Rombongan (Masing-masing dapat Barcode Konsumsi) -->
+          <div class="form-section">
+            <div class="section-row-between">
+              <div>
+                <h3>3. Daftar Nama Peserta I'tikaf (Rombongan / Keluarga)</h3>
+                <p class="sub-info">
+                  Setiap nama akan mendapatkan
+                  <strong>Barcode/QR Tiket Nasi</strong> masing-masing.
+                </p>
+              </div>
+              <label class="checkbox-inline">
+                <input
+                  type="checkbox"
+                  id="ikutSertaPj"
+                  checked
+                  onchange="syncPjKePeserta()"
+                />
+                <span>PJ ikut menginap/i'tikaf</span>
+              </label>
+            </div>
+
+            <div class="add-peserta-bar">
+              <input
+                type="text"
+                id="inputNamaAnggota"
+                placeholder="Ketik nama anggota rombongan..."
+              />
+              <select id="inputJkAnggota">
+                <option value="Laki-laki">Ikhwan (L)</option>
+                <option value="Perempuan">Akhwat (P)</option>
+              </select>
+              <button
+                type="button"
+                class="btn-gold"
+                onclick="tambahAnggotaRombongan()"
+              >
+                + Tambah Nama
+              </button>
+            </div>
+
+            <div id="listPesertaContainer" class="peserta-list">
+              <!-- Item peserta dirender oleh JS -->
+            </div>
+          </div>
+
+          <!-- 4. Metode Pembayaran / Infak Konsumsi -->
+          <div class="form-section">
+            <h3>4. Pembayaran Infak Sahur</h3>
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="metodeBayar">Pilih Metode Pembayaran *</label>
+                <select
+                  id="metodeBayar"
+                  onchange="toggleInfoPembayaran()"
+                  required
+                >
+                  <option value="QRIS">QRIS Masjid Al-Falah</option>
+                  <option value="Transfer BSI">
+                    Transfer Bank Syariah Indonesia (BSI)
+                  </option>
+                  <option value="Tunai">
+                    Tunai (Bayar di Sekretariat Masjid)
+                  </option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="nominalInfak"
+                  >Nominal Pembayaran / Infak (Rp)</label
+                >
+                <input
+                  type="number"
+                  id="nominalInfak"
+                  placeholder="Contoh: 50000"
+                  min="0"
+                />
+              </div>
+            </div>
+
+            <!-- Detail Instruksi Pembayaran -->
+            <div id="boxInfoQris" class="payment-box">
+              <p>
+                <strong>Scan QRIS Masjid Al-Falah Grand Depok City:</strong>
+              </p>
+              <div class="qris-frame">
+                <!-- Ganti dengan gambar QRIS Masjid Al-Falah Anda -->
+                <img
+                  src="qris-alfalah.png"
+                  alt="QRIS Masjid Al-Falah"
+                  onerror="
+                    this.style.display = 'none';
+                    this.nextElementSibling.style.display = 'block';
+                  "
+                />
+                <div class="qris-fallback" style="display: none">
+                  [ Gambar QRIS Masjid Al-Falah GDC ]
+                </div>
+              </div>
+            </div>
+
+            <div id="boxInfoTransfer" class="payment-box hidden">
+              <p><strong>Rekening Bank Syariah Indonesia (BSI):</strong></p>
+              <p class="rek-number">777 777 1218</p>
+              <p>a.n. <strong>DKM Masjid Al-Falah Grand Depok City</strong></p>
+            </div>
+
+            <div id="boxInfoTunai" class="payment-box hidden">
+              <p>
+                <strong>Pembayaran Tunai:</strong> Silakan serahkan langsung
+                kepada petugas meja registrasi I'tikaf di Masjid Al-Falah GDC
+                sebelum waktu sahur.
+              </p>
+            </div>
+
+            <div class="form-group" id="groupUploadBukti">
+              <label for="fileBuktiBayar"
+                >Upload Bukti Transfer / QRIS (Wajib untuk Non-Tunai)</label
+              >
+              <input type="file" id="fileBuktiBayar" accept="image/*" />
+            </div>
+          </div>
+
+          <button type="submit" id="btnSubmitDaftar" class="btn-submit-primary">
+            ✨ Daftar I'tikaf & Buat Barcode Tiket Nasi
+          </button>
+        </form>
+
+        <!-- HASIL TIKET & BARCODE PESERTA (Muncul setelah daftar / bisa diprint Bluetooth) -->
+        <div id="hasilTiketSection" class="glass-card hidden">
+          <div class="card-header">
+            <h2>🎟️ Kartu & Barcode Peserta I'tikaf</h2>
+            <p>
+              Simpan atau cetak kartu ini untuk
+              <strong>scan pengambilan nasi sahur</strong> di Masjid Al-Falah
+              GDC.
+            </p>
+          </div>
+
+          <div class="ticket-actions-top">
+            <button
+              type="button"
+              class="btn-gold"
+              onclick="printThermalBluetooth()"
+            >
+              🖨️ Cetak Struk / Printer Bluetooth (58mm)
+            </button>
+            <a id="btnWaAdminAlFalah" href="#" target="_blank" class="btn-wa">
+              💬 Konfirmasi ke WA Admin (0856-7994-100)
+            </a>
+          </div>
+
+          <div id="areaKartuBarcode" class="barcode-cards-grid">
+            <!-- Kartu barcode individual per peserta dirender di sini -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== MENU ADMIN ==================== -->
+      <section id="viewAdmin" class="view-section">
+        <!-- Login Gate Admin -->
+        <div id="adminLoginBox" class="glass-card admin-login-card">
+          <h2>🔐 Akses Pengurus / Admin I'tikaf</h2>
+          <p>
+            Masukkan PIN Admin Masjid Al-Falah GDC untuk mengelola data jama'ah.
+          </p>
+          <div class="input-with-btn">
+            <input
+              type="password"
+              id="inputPinAdmin"
+              placeholder="Masukkan PIN Admin (Default: 1447)"
+            />
+            <button type="button" class="btn-gold" onclick="loginAdmin()">
+              Masuk
+            </button>
+          </div>
+        </div>
+
+        <!-- Dashboard Admin -->
+        <div id="adminDashboard" class="hidden">
+          <!-- Notifikasi Pendaftaran Baru Realtime -->
+          <div id="realtimeNotifBanner" class="notif-alert hidden">
+            <span id="realtimeNotifText">🔔 Jama'ah baru saja mendaftar!</span>
+            <button
+              type="button"
+              onclick="this.parentElement.classList.add('hidden')"
+            >
+              Tutup
+            </button>
+          </div>
+
+          <!-- Baris 1: Pengaturan Batas Waktu & Export Excel -->
+          <div class="admin-top-grid">
+            <div class="glass-card">
+              <h3>⏰ Pengaturan Batas Waktu Pendaftaran</h3>
+              <p class="sub-info">
+                Perubahan langsung tampil realtime di halaman jama'ah.
+              </p>
+              <div class="form-group">
+                <label for="setBatasWaktu"
+                  >Tanggal & Jam Berakhir Pendaftaran</label
+                >
+                <input type="datetime-local" id="setBatasWaktu" />
+              </div>
+              <button
+                type="button"
+                class="btn-gold admin-deadline-button"
+                onclick="simpanBatasWaktu()"
+              >
+                Simpan Jadwal
+              </button>
+              <button
+                type="button"
+                class="btn-danger-sm admin-deadline-button"
+                onclick="tutupPendaftaran()"
+              >
+                Tutup Pendaftaran Sekarang
+              </button>
+            </div>
+
+            <div class="glass-card">
+              <h3>📊 Rekap & Download Data Excel</h3>
+              <div class="stats-row">
+                <div class="stat-pill">
+                  <span id="statTotalRombongan">0</span>
+                  <small>Pendaftar/PJ</small>
+                </div>
+                <div class="stat-pill">
+                  <span id="statTotalPeserta">0</span>
+                  <small>Total Jama'ah</small>
+                </div>
+              </div>
+              <button
+                type="button"
+                class="btn-excel"
+                onclick="downloadExcelRapi()"
+              >
+                📥 Download Excel (.xlsx) Rapi (Laptop & HP)
+              </button>
+            </div>
+          </div>
+
+          <!-- Baris 2: Input Manual Admin + Database Alumni Tahun Sebelumnya -->
+          <div class="glass-card">
+            <h3>
+              ✍️ Input Data Jama'ah oleh Admin (Tersimpan Otomatis untuk Tahun
+              Berikutnya)
+            </h3>
+            <div class="grid-3">
+              <div class="form-group">
+                <label>No. WA / ID Jama'ah *</label>
+                <div class="input-with-btn">
+                  <input type="tel" id="admWa" placeholder="08..." />
+                  <button
+                    type="button"
+                    class="btn-secondary-sm"
+                    onclick="cariMasterAlumniAdmin()"
+                  >
+                    Cari Alumni
+                  </button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Nama Lengkap Jama'ah *</label>
+                <input type="text" id="admNama" placeholder="Nama lengkap" />
+              </div>
+              <div class="form-group">
+                <label>Jenis Kelamin</label>
+                <select id="admJk">
+                  <option value="Laki-laki">Laki-laki</option>
+                  <option value="Perempuan">Perempuan</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid-3">
+              <div class="form-group">
+                <label>Alamat / Cluster</label>
+                <input type="text" id="admAlamat" placeholder="Alamat" />
+              </div>
+              <div class="form-group">
+                <label>Malam I'tikaf (pisahkan koma)</label>
+                <input
+                  type="text"
+                  id="admMalam"
+                  value="Malam 21, Malam 23, Malam 25, Malam 27, Malam 29"
+                />
+              </div>
+              <div class="form-group">
+                <label>Metode & Nominal</label>
+                <div class="input-with-btn">
+                  <select id="admMetode">
+                    <option value="Tunai">Tunai</option>
+                    <option value="QRIS">QRIS</option>
+                    <option value="Transfer BSI">Transfer BSI</option>
+                  </select>
+                  <input type="number" id="admNominal" placeholder="Rp" />
+                </div>
+              </div>
+            </div>
+            <button type="button" class="btn-gold" onclick="simpanDariAdmin()">
+              + Simpan Data Jama'ah & Master Alumni
+            </button>
+          </div>
+
+          <!-- Baris 3: Scan Barcode / Verifikasi Pengambilan Nasi -->
+          <div class="glass-card">
+            <h3>🍱 Verifikasi Barcode Pengambilan Nasi Sahur</h3>
+            <div class="input-with-btn">
+              <input
+                type="text"
+                id="inputScanKode"
+                placeholder="Scan barcode peserta dengan scanner / ketik Kode Tiket (misal: ALF-2026-XXXX-1)"
+              />
+              <button
+                type="button"
+                class="btn-gold"
+                onclick="verifikasiTiketNasi()"
+              >
+                Cek & Tandai Ambil Nasi
+              </button>
+            </div>
+            <div id="hasilScanNasi" class="scan-result-box hidden"></div>
+          </div>
+
+          <!-- Baris 4: Tabel Realtime Data Jama'ah Terdaftar -->
+          <div class="glass-card">
+            <div class="section-row-between">
+              <h3>📋 Daftar Jama'ah I'tikaf (Realtime)</h3>
+              <input
+                type="text"
+                id="searchJamaah"
+                class="search-input"
+                placeholder="Cari nama / kode / WA..."
+                oninput="renderTabelAdmin()"
+              />
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Kode & Tgl Daftar</th>
+                    <th>Penanggung Jawab</th>
+                    <th>Anggota Rombongan (Barcode)</th>
+                    <th>Malam I'tikaf</th>
+                    <th>Pembayaran & Bukti</th>
+                    <th>Aksi Admin</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyJamaah">
+                  <tr>
+                    <td colspan="6" class="text-center">
+                      Memuat data dari Supabase...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- FOOTER: WAKTU REALTIME & KATA-KATA PENYEMANGAT -->
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="realtime-clock-box">
+          <span class="clock-label">🕰️ Waktu Sekarang (WIB):</span>
+          <strong id="realtimeClock">--:--:--</strong>
+        </div>
+        <div class="quote-box">
+          <p id="motivasiText">
+            "Carilah Lailatul Qadar pada sepuluh malam terakhir di bulan
+            Ramadhan." (HR. Bukhari & Muslim)
+          </p>
+        </div>
+        <p class="copyright">
+          ©️ Masjid Al-Falah Grand Depok City • Sistem Manajemen I'tikaf • By
+          RayStudio • 2026
+        </p>
+      </div>
+    </footer>
+
+    <!-- Area Khusus Cetak Thermal Bluetooth 58mm -->
+    <div id="printArea" class="print-only"></div>
+
+    <script src="itikaf.js"></script>
+  </body>
+</html>
