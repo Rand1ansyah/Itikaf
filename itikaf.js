@@ -96,11 +96,9 @@ document.addEventListener("DOMContentLoaded", () => {
   document
     .getElementById("btnStopScanKamera")
     .addEventListener("click", () => hentikanScanKamera());
-  document
-    .getElementById("kameraScanSelect")
-    .addEventListener("change", () => {
-      if (streamKameraScan) void mulaiScanKamera();
-    });
+  document.getElementById("kameraScanSelect").addEventListener("change", () => {
+    if (streamKameraScan) void mulaiScanKamera();
+  });
   document
     .getElementById("inputScanKode")
     .addEventListener("keydown", (event) => {
@@ -280,8 +278,9 @@ function updateRingkasanPembayaran() {
     formatRupiah(hargaPerOrang);
   document.getElementById("jumlahPesertaPembayaran").textContent =
     jumlahPeserta;
-  document.getElementById("displayTotalInfak").textContent =
-    formatRupiah(hargaPerOrang * jumlahPeserta);
+  document.getElementById("displayTotalInfak").textContent = formatRupiah(
+    hargaPerOrang * jumlahPeserta,
+  );
 }
 
 // =========================================================
@@ -347,8 +346,7 @@ async function muatPengaturanBatasWaktu() {
   } else {
     batasWaktuAktif = null;
     document.getElementById("setBatasWaktu").value = "";
-    document.getElementById("displayBatasWaktu").textContent =
-      "Belum dibatasi";
+    document.getElementById("displayBatasWaktu").textContent = "Belum dibatasi";
     document.getElementById("countdownPendaftaran").textContent =
       "Tanpa batas waktu";
     document.getElementById("formItikaf").classList.remove("hidden");
@@ -358,8 +356,7 @@ async function muatPengaturanBatasWaktu() {
 
 function tampilkanInfoBatasWaktu() {
   if (!batasWaktuAktif) {
-    document.getElementById("displayBatasWaktu").textContent =
-      "Belum dibatasi";
+    document.getElementById("displayBatasWaktu").textContent = "Belum dibatasi";
     return;
   }
   document.getElementById("displayBatasWaktu").textContent =
@@ -422,8 +419,7 @@ async function simpanBatasWaktu() {
 
 async function tutupPendaftaran() {
   if (!db) return alert("Supabase belum terhubung.");
-  if (!confirm("Tutup pendaftaran langsung dari sekarang?"))
-    return;
+  if (!confirm("Tutup pendaftaran langsung dari sekarang?")) return;
 
   const isoDate = new Date().toISOString();
   const { error } = await db
@@ -787,7 +783,9 @@ function cetakBarcodeUlang(id) {
     (item) => String(item.id) === String(id),
   );
   if (!pendaftaran) {
-    return alert("Data pendaftaran tidak ditemukan. Muat ulang daftar jama'ah.");
+    return alert(
+      "Data pendaftaran tidak ditemukan. Muat ulang daftar jama'ah.",
+    );
   }
   if (!Array.isArray(pendaftaran.peserta) || pendaftaran.peserta.length === 0) {
     return alert("Pendaftaran ini belum memiliki data peserta untuk dicetak.");
@@ -861,10 +859,7 @@ function subscribeRealtimeSupabase() {
       { event: "*", schema: "public", table: "pengaturan_itikaf" },
       (payload) => {
         if (payload.new) {
-          hargaPerOrang = Math.max(
-            0,
-            Number(payload.new.harga_per_orang) || 0,
-          );
+          hargaPerOrang = Math.max(0, Number(payload.new.harga_per_orang) || 0);
           setInputRupiah(
             document.getElementById("setHargaPerOrang"),
             hargaPerOrang,
@@ -873,15 +868,14 @@ function subscribeRealtimeSupabase() {
           batasWaktuAktif = payload.new.batas_waktu
             ? new Date(payload.new.batas_waktu)
             : null;
-          document.getElementById("setBatasWaktu").value =
-            batasWaktuAktif
-              ? new Date(
-                  batasWaktuAktif.getTime() -
-                    batasWaktuAktif.getTimezoneOffset() * 60000,
-                )
-                  .toISOString()
-                  .slice(0, 16)
-              : "";
+          document.getElementById("setBatasWaktu").value = batasWaktuAktif
+            ? new Date(
+                batasWaktuAktif.getTime() -
+                  batasWaktuAktif.getTimezoneOffset() * 60000,
+              )
+                .toISOString()
+                .slice(0, 16)
+            : "";
           tampilkanInfoBatasWaktu();
           updateCountdownBatasWaktu(new Date());
         }
@@ -1196,8 +1190,9 @@ function prosesFrameScanKamera(waktuFrame) {
     });
 
     if (hasil?.data) {
-      document.getElementById("inputScanKode").value =
-        hasil.data.trim().toUpperCase();
+      document.getElementById("inputScanKode").value = hasil.data
+        .trim()
+        .toUpperCase();
       hentikanScanKamera("QR tiket terbaca. Sedang memverifikasi...");
       void verifikasiTiketNasi();
       return;
@@ -1240,7 +1235,8 @@ async function verifikasiTiketNasi() {
   if (!kode) return;
   if (!db) {
     box.classList.remove("hidden");
-    box.textContent = "Supabase belum terhubung. Tiket belum dapat diverifikasi.";
+    box.textContent =
+      "Supabase belum terhubung. Tiket belum dapat diverifikasi.";
     return;
   }
 
