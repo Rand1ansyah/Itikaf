@@ -175,7 +175,7 @@ async function cariBarcodePendaftaran() {
       return;
     }
 
-    status.textContent = `Pendaftaran ${data.kode_registrasi} ditemukan. Barcode ditampilkan di bawah.`;
+    status.textContent = `Pendaftaran ${data.kode_registrasi} ditemukan. Barcode ditampilkan di atas.`;
     tampilkanKartuBarcode(data);
   } catch (error) {
     console.error("Gagal mencari barcode pendaftaran:", error);
