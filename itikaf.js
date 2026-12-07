@@ -33,8 +33,14 @@ function pesanErrorSupabase(error) {
 let daftarAnggota = [];
 let dataPendaftaranRealtime = [];
 let batasWaktuAktif = null;
+let hargaPerOrang = 0;
 let terakhirRegistrasi = null;
 let jumlahNotifBaru = 0;
+let streamKameraScan = null;
+let frameScanKamera = null;
+let waktuFrameScanTerakhir = 0;
+let canvasScanKamera = null;
+let contextScanKamera = null;
 
 // Kumpulan Kata-kata Penyemangat Lailatul Qadar
 const KATA_PENYEMANGAT = [
@@ -59,8 +65,129 @@ document.addEventListener("DOMContentLoaded", () => {
   // Sinkronkan nama PJ ke list peserta jika dicentang
   document.getElementById("namaPj").addEventListener("input", syncPjKePeserta);
   document.getElementById("jkPj").addEventListener("change", syncPjKePeserta);
+  ["nominalInfak", "setHargaPerOrang", "admNominal"].forEach((id) => {
+    const input = document.getElementById(id);
+    input.addEventListener("focus", () => {
+      if (input.value === "0") input.value = "";
+    });
+    input.addEventListener("input", () => {
+      formatInputRupiah(input);
+    });
+  });
+  const qrisModal = document.getElementById("qrisModal");
+  document
+    .getElementById("qrisPreviewButton")
+    .addEventListener("click", () => qrisModal.showModal());
+  document
+    .getElementById("closeQrisModal")
+    .addEventListener("click", () => qrisModal.close());
+  qrisModal.addEventListener("click", (event) => {
+    if (event.target === qrisModal) qrisModal.close();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && qrisModal.open) {
+      event.preventDefault();
+      qrisModal.close();
+    }
+  });
+  document
+    .getElementById("btnMulaiScanKamera")
+    .addEventListener("click", mulaiScanKamera);
+  document
+    .getElementById("btnStopScanKamera")
+    .addEventListener("click", () => hentikanScanKamera());
+  document
+    .getElementById("kameraScanSelect")
+    .addEventListener("change", () => {
+      if (streamKameraScan) void mulaiScanKamera();
+    });
+  document
+    .getElementById("inputScanKode")
+    .addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        verifikasiTiketNasi();
+      }
+    });
+  ["cariKodePendaftaran", "cariWaPj"].forEach((id) => {
+    document.getElementById(id).addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        cariBarcodePendaftaran();
+      }
+    });
+  });
   syncPjKePeserta();
+  updateRingkasanPembayaran();
 });
+
+async function cariBarcodePendaftaran() {
+  const kode = document
+    .getElementById("cariKodePendaftaran")
+    .value.trim()
+    .toUpperCase();
+  const noWa = document.getElementById("cariWaPj").value.trim();
+  const status = document.getElementById("statusCariBarcodePendaftaran");
+  const tombol = document.getElementById("btnCariBarcodePendaftaran");
+
+  status.classList.remove("hidden", "lookup-status-error");
+  if (!kode || !noWa) {
+    status.textContent =
+      "Masukkan kode pendaftaran dan nomor WhatsApp PJ terlebih dahulu.";
+    status.classList.add("lookup-status-error");
+    return;
+  }
+  if (!db) {
+    status.textContent =
+      "Database belum terhubung. Barcode tidak dapat dimuat saat ini.";
+    status.classList.add("lookup-status-error");
+    return;
+  }
+
+  tombol.disabled = true;
+  status.textContent = "Mencari data pendaftaran...";
+
+  try {
+    const { data, error } = await db
+      .from("pendaftaran_itikaf")
+      .select(
+        "kode_registrasi, tanggal_daftar, nama_pj, malam_ke, peserta, metode_bayar, nominal_infak",
+      )
+      .eq("kode_registrasi", kode)
+      .eq("no_wa_pj", noWa)
+      .maybeSingle();
+
+    if (error) {
+      console.error("Gagal mencari barcode pendaftaran:", error);
+      status.textContent =
+        "Gagal memuat barcode. Silakan coba kembali atau hubungi admin.";
+      status.classList.add("lookup-status-error");
+      return;
+    }
+    if (!data) {
+      status.textContent =
+        "Data tidak ditemukan. Periksa kembali kode pendaftaran dan nomor WhatsApp PJ.";
+      status.classList.add("lookup-status-error");
+      return;
+    }
+    if (!Array.isArray(data.peserta) || !Array.isArray(data.malam_ke)) {
+      status.textContent =
+        "Data barcode pada pendaftaran ini tidak lengkap. Silakan hubungi admin.";
+      status.classList.add("lookup-status-error");
+      return;
+    }
+
+    status.textContent = `Pendaftaran ${data.kode_registrasi} ditemukan. Barcode ditampilkan di bawah.`;
+    tampilkanKartuBarcode(data);
+  } catch (error) {
+    console.error("Gagal mencari barcode pendaftaran:", error);
+    status.textContent =
+      "Terjadi kesalahan saat mencari barcode. Silakan coba kembali.";
+    status.classList.add("lookup-status-error");
+  } finally {
+    tombol.disabled = false;
+  }
+}
 
 // =========================================================
 // JAM REALTIME & KATA PENYEMANGAT DI BAGIAN BAWAH
@@ -105,6 +232,56 @@ function setTanggalPengisianOtomatis() {
       hour: "2-digit",
       minute: "2-digit",
     }) + " WIB";
+}
+
+function formatRupiah(nominal) {
+  const nilai = Number(nominal);
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(Number.isFinite(nilai) ? nilai : 0);
+}
+
+function formatInputRupiah(input) {
+  const posisiAwal = input.selectionStart ?? input.value.length;
+  const jumlahDigitSebelumKursor = input.value
+    .slice(0, posisiAwal)
+    .replace(/\D/g, "").length;
+  const digit = input.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+  const nilaiFormat = digit ? BigInt(digit).toLocaleString("id-ID") : "";
+  input.value = nilaiFormat;
+
+  let posisiBaru = 0;
+  let jumlahDigit = 0;
+  while (
+    posisiBaru < nilaiFormat.length &&
+    jumlahDigit < jumlahDigitSebelumKursor
+  ) {
+    if (/\d/.test(nilaiFormat[posisiBaru])) jumlahDigit++;
+    posisiBaru++;
+  }
+  input.setSelectionRange(posisiBaru, posisiBaru);
+}
+
+function parseNominalRupiah(nilai) {
+  return Number(String(nilai).replace(/\D/g, "")) || 0;
+}
+
+function setInputRupiah(input, nominal) {
+  const nilai = Number(nominal) || 0;
+  input.value = nilai > 0 ? nilai.toLocaleString("id-ID") : "";
+}
+
+function updateRingkasanPembayaran() {
+  const jumlahPeserta = daftarAnggota.length;
+
+  document.getElementById("displayHargaPerOrang").textContent =
+    formatRupiah(hargaPerOrang);
+  document.getElementById("jumlahPesertaPembayaran").textContent =
+    jumlahPeserta;
+  document.getElementById("displayTotalInfak").textContent =
+    formatRupiah(hargaPerOrang * jumlahPeserta);
 }
 
 // =========================================================
@@ -152,6 +329,10 @@ async function muatPengaturanBatasWaktu() {
       "Gagal memuat jadwal";
     return;
   }
+  hargaPerOrang = Math.max(0, Number(data?.harga_per_orang) || 0);
+  setInputRupiah(document.getElementById("setHargaPerOrang"), hargaPerOrang);
+  updateRingkasanPembayaran();
+
   if (data && data.batas_waktu) {
     batasWaktuAktif = new Date(data.batas_waktu);
     tampilkanInfoBatasWaktu();
@@ -266,6 +447,39 @@ async function tutupPendaftaran() {
   alert("Pendaftaran berhasil ditutup.");
 }
 
+async function simpanHargaPerOrang() {
+  if (!db) return alert("Supabase belum terhubung.");
+
+  const input = document.getElementById("setHargaPerOrang");
+  const harga = parseNominalRupiah(input.value);
+  if (!Number.isSafeInteger(harga) || harga < 0) {
+    return alert("Masukkan harga per orang berupa bilangan Rupiah yang valid.");
+  }
+
+  const { data, error } = await db
+    .from("pengaturan_itikaf")
+    .update({ harga_per_orang: harga })
+    .eq("id", 1)
+    .select("id")
+    .maybeSingle();
+
+  if (error) {
+    alert("Gagal menyimpan harga infak: " + pesanErrorSupabase(error));
+    return;
+  }
+  if (!data) {
+    alert(
+      "Pengaturan jadwal belum tersedia. Simpan batas waktu pendaftaran terlebih dahulu.",
+    );
+    return;
+  }
+
+  hargaPerOrang = harga;
+  setInputRupiah(input, harga);
+  updateRingkasanPembayaran();
+  alert("Harga infak per orang berhasil diperbarui.");
+}
+
 // =========================================================
 // AUTO-FILL DATA ALUMNI TAHUN SEBELUMNYA
 // =========================================================
@@ -337,6 +551,7 @@ function hapusAnggota(index) {
 
 function renderDaftarAnggota() {
   const container = document.getElementById("listPesertaContainer");
+  updateRingkasanPembayaran();
   if (daftarAnggota.length === 0) {
     container.innerHTML =
       '<p class="sub-info">Belum ada nama peserta ditambahkan.</p>';
@@ -421,7 +636,9 @@ document.getElementById("formItikaf").addEventListener("submit", async (e) => {
     const noWaPj = document.getElementById("noWaPj").value.trim();
     const jkPj = document.getElementById("jkPj").value;
     const alamat = document.getElementById("alamatJamaah").value.trim();
-    const nominal = Number(document.getElementById("nominalInfak").value) || 0;
+    const nominal = parseNominalRupiah(
+      document.getElementById("nominalInfak").value,
+    );
 
     // Generate Kode Tiket & Barcode unik untuk setiap nama peserta
     const pesertaDenganTiket = daftarAnggota.map((p, i) => ({
@@ -471,10 +688,22 @@ document.getElementById("formItikaf").addEventListener("submit", async (e) => {
 // =========================================================
 // RENDER BARCODE INDIVIDUAL, PRINT BLUETOOTH & WA ADMIN
 // =========================================================
-function tampilkanKartuBarcode(data) {
+function tampilkanKartuBarcode(data, gulirKeTiket = true) {
   const section = document.getElementById("hasilTiketSection");
   const grid = document.getElementById("areaKartuBarcode");
   const printArea = document.getElementById("printArea");
+  const waktuDaftar = new Date(data.tanggal_daftar);
+  const teksWaktuDaftar = Number.isNaN(waktuDaftar.getTime())
+    ? "Tidak tersedia"
+    : `${waktuDaftar.toLocaleString("id-ID", {
+        weekday: "long",
+        day: "2-digit",
+        month: "long",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })} WIB`;
+  const logoMasjid = document.getElementById("masjidLogo").src;
   section.classList.remove("hidden");
 
   grid.innerHTML = "";
@@ -485,6 +714,7 @@ function tampilkanKartuBarcode(data) {
     const card = document.createElement("div");
     card.className = "barcode-card";
     card.innerHTML = `
+      <img class="ticket-mosque-logo" src="${logoMasjid}" alt="Logo Masjid Al-Falah" />
       <small style="color:#059669; font-weight:700;">MASJID AL-FALAH GDC</small>
       <h4>${p.nama}</h4>
       <span style="font-size:0.78rem; color:#475569;">${p.jk} • PJ: ${data.nama_pj}</span>
@@ -493,6 +723,7 @@ function tampilkanKartuBarcode(data) {
       <p style="font-size:0.74rem; margin-top:6px; color:#334155;">
         Malam: ${data.malam_ke.join(", ")}
       </p>
+      <p class="ticket-registration-time">Terdaftar: ${teksWaktuDaftar}</p>
     `;
     grid.appendChild(card);
 
@@ -506,9 +737,11 @@ function tampilkanKartuBarcode(data) {
     const struk = document.createElement("div");
     struk.className = "thermal-ticket";
     struk.innerHTML = `
+      <img class="thermal-mosque-logo" src="${logoMasjid}" alt="Logo Masjid Al-Falah" />
       <strong>MASJID AL-FALAH GDC</strong><br/>
       TIKET KONSUMSI I'TIKAF<br/>
       ------------------------<br/>
+      Daftar: ${teksWaktuDaftar}<br/>
       Nama: <strong>${p.nama}</strong> (${p.jk === "Laki-laki" ? "L" : "P"})<br/>
       PJ: ${data.nama_pj}<br/>
       Kode: ${p.id_tiket}<br/>
@@ -535,18 +768,33 @@ function tampilkanKartuBarcode(data) {
     `• Kode Reg: *${data.kode_registrasi}*%0A` +
     `• Nama PJ: *${data.nama_pj}*%0A` +
     `• Malam: ${data.malam_ke.join(", ")}%0A` +
-    `• Pembayaran: ${data.metode_bayar} (Rp ${data.nominal_infak.toLocaleString("id-ID")})%0A` +
+    `• Pembayaran: ${data.metode_bayar} (${formatRupiah(data.nominal_infak)})%0A` +
     `• Peserta:%0A${daftarNamaTeks}%0A%0A` +
     `Mohon konfirmasinya. Jazakumullahu khairan.`;
 
   document.getElementById("btnWaAdminAlFalah").href =
     `https://wa.me/${WA_ADMIN_ALFALAH}?text=${pesanWa}`;
 
-  section.scrollIntoView({ behavior: "smooth" });
+  if (gulirKeTiket) section.scrollIntoView({ behavior: "smooth" });
 }
 
 function printThermalBluetooth() {
   window.print();
+}
+
+function cetakBarcodeUlang(id) {
+  const pendaftaran = dataPendaftaranRealtime.find(
+    (item) => String(item.id) === String(id),
+  );
+  if (!pendaftaran) {
+    return alert("Data pendaftaran tidak ditemukan. Muat ulang daftar jama'ah.");
+  }
+  if (!Array.isArray(pendaftaran.peserta) || pendaftaran.peserta.length === 0) {
+    return alert("Pendaftaran ini belum memiliki data peserta untuk dicetak.");
+  }
+
+  tampilkanKartuBarcode(pendaftaran, false);
+  printThermalBluetooth();
 }
 
 // =========================================================
@@ -574,7 +822,13 @@ async function muatDataPendaftaran() {
   if (error) {
     console.error("Gagal memuat pendaftaran:", error);
     const tbody = document.getElementById("tbodyJamaah");
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#fca5a5;">Gagal memuat data: ${pesanErrorSupabase(error)}</td></tr>`;
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="7" class="admin-table-message admin-table-error">
+          Gagal memuat data: ${pesanErrorSupabase(error)}
+        </td>
+      </tr>
+    `;
     return;
   }
 
@@ -604,9 +858,18 @@ function subscribeRealtimeSupabase() {
     )
     .on(
       "postgres_changes",
-      { event: "UPDATE", schema: "public", table: "pengaturan_itikaf" },
+      { event: "*", schema: "public", table: "pengaturan_itikaf" },
       (payload) => {
         if (payload.new) {
+          hargaPerOrang = Math.max(
+            0,
+            Number(payload.new.harga_per_orang) || 0,
+          );
+          setInputRupiah(
+            document.getElementById("setHargaPerOrang"),
+            hargaPerOrang,
+          );
+          updateRingkasanPembayaran();
           batasWaktuAktif = payload.new.batas_waktu
             ? new Date(payload.new.batas_waktu)
             : null;
@@ -657,7 +920,7 @@ function renderTabelAdmin() {
 
   if (filtered.length === 0) {
     tbody.innerHTML =
-      '<tr><td colspan="6" style="text-align:center;">Belum ada data jama\'ah.</td></tr>';
+      '<tr><td colspan="7" class="admin-table-message">Belum ada data jama\'ah.</td></tr>';
     return;
   }
 
@@ -670,17 +933,30 @@ function renderTabelAdmin() {
         minute: "2-digit",
       });
 
-      const listPesertaHtml = (row.peserta || [])
+      const peserta = row.peserta || [];
+      const listPesertaHtml = peserta
         .map(
           (p) => `
-          <div style="margin-bottom:4px;">
+          <div class="admin-participant">
             • <strong>${p.nama}</strong> (${p.jk === "Laki-laki" ? "L" : "P"})
-            <span style="font-family:monospace; color:var(--gold); font-size:0.78rem;">[${p.id_tiket}]</span>
-            ${p.sudah_ambil_nasi ? '<span style="color:#10b981;">✔ Nasi</span>' : ""}
+            <span class="admin-participant-ticket">[${p.id_tiket}]</span>
           </div>
         `,
         )
         .join("");
+      const pesertaSudahAmbil = peserta.filter((p) => p.sudah_ambil_nasi);
+      const listSudahAmbilHtml = pesertaSudahAmbil.length
+        ? pesertaSudahAmbil
+            .map(
+              (p) => `
+                <div class="nasi-taken-item">
+                  ✅ <strong>${p.nama}</strong>
+                  <small>${p.id_tiket}</small>
+                </div>
+              `,
+            )
+            .join("")
+        : '<span class="nasi-not-taken">Belum ada</span>';
 
       const waTujuan = row.no_wa_pj.replace(/^0/, "62");
       const teksKonfirmasiAdmin = encodeURIComponent(
@@ -690,26 +966,51 @@ function renderTabelAdmin() {
       );
 
       const buktiHtml = row.bukti_bayar_url
-        ? `<br/><a href="${row.bukti_bayar_url}" target="_blank" download style="color:var(--gold); text-decoration:underline;">📥 Lihat / Download Bukti</a>`
-        : '<br/><small style="color:var(--text-muted);">Tanpa lampiran</small>';
+        ? `<br/><a class="admin-proof-link" href="${row.bukti_bayar_url}" target="_blank" download>
+             📥 Lihat / Download Bukti
+           </a>`
+        : '<br/><small class="admin-proof-missing">Tanpa lampiran</small>';
 
       return `
         <tr>
-          <td><strong>${row.kode_registrasi}</strong><br/><small>${tgl}</small></td>
-          <td><strong>${row.nama_pj}</strong><br/><small>${row.no_wa_pj}</small><br/><small>${row.alamat || "-"}</small></td>
+          <td>
+            <strong>${row.kode_registrasi}</strong><br />
+            <small>${tgl}</small>
+          </td>
+          <td>
+            <strong>${row.nama_pj}</strong><br />
+            <small>${row.no_wa_pj}</small><br />
+            <small>${row.alamat || "-"}</small>
+          </td>
           <td>${listPesertaHtml}</td>
+          <td>${listSudahAmbilHtml}</td>
           <td>${(row.malam_ke || []).join(", ")}</td>
           <td>
-            <strong>${row.metode_bayar}</strong><br/>
-            Rp ${Number(row.nominal_infak || 0).toLocaleString("id-ID")}
+            <strong>${row.metode_bayar}</strong><br />
+            ${formatRupiah(row.nominal_infak || 0)}
             ${buktiHtml}
           </td>
           <td>
-            <div style="display:flex; flex-direction:column; gap:6px;">
-              <a href="https://wa.me/${waTujuan}?text=${teksKonfirmasiAdmin}" target="_blank" class="btn-wa" style="padding:6px 10px; font-size:0.78rem; justify-content:center;">
+            <div class="admin-row-actions">
+              <a
+                href="https://wa.me/${waTujuan}?text=${teksKonfirmasiAdmin}"
+                target="_blank"
+                class="btn-wa"
+              >
                 💬 Konfirmasi WA
               </a>
-              <button type="button" class="btn-danger-sm" onclick="hapusDataJamaah('${row.id}', '${row.nama_pj}')">
+              <button
+                type="button"
+                class="btn-gold"
+                onclick="cetakBarcodeUlang('${row.id}')"
+              >
+                🖨️ Cetak Ulang Barcode
+              </button>
+              <button
+                type="button"
+                class="btn-danger-sm"
+                onclick="hapusDataJamaah('${row.id}', '${row.nama_pj}')"
+              >
                 🗑️ Hapus (Batal Hadir)
               </button>
             </div>
@@ -758,7 +1059,9 @@ async function simpanDariAdmin() {
   const alamat = document.getElementById("admAlamat").value.trim();
   const malamStr = document.getElementById("admMalam").value;
   const metode = document.getElementById("admMetode").value;
-  const nominal = Number(document.getElementById("admNominal").value) || 0;
+  const nominal = parseNominalRupiah(
+    document.getElementById("admNominal").value,
+  );
 
   if (!noWa || !nama) return alert("Nomor WA dan Nama wajib diisi.");
 
@@ -800,6 +1103,133 @@ async function simpanDariAdmin() {
   }
 }
 
+async function mulaiScanKamera() {
+  const status = document.getElementById("statusScanKamera");
+  if (!navigator.mediaDevices?.getUserMedia) {
+    status.textContent =
+      "Kamera tidak tersedia. Buka aplikasi melalui HTTPS dan izinkan akses kamera.";
+    return;
+  }
+  if (typeof window.jsQR !== "function") {
+    status.textContent =
+      "Pemindai QR tidak berhasil dimuat. Periksa koneksi internet, lalu muat ulang halaman.";
+    return;
+  }
+  if (!canvasScanKamera) {
+    canvasScanKamera = document.createElement("canvas");
+    contextScanKamera = canvasScanKamera.getContext("2d", {
+      willReadFrequently: true,
+    });
+  }
+  if (!contextScanKamera) {
+    status.textContent = "Tidak dapat menyiapkan pemindai kamera.";
+    return;
+  }
+
+  hentikanScanKamera("");
+  status.textContent = "Meminta izin kamera...";
+
+  const video = document.getElementById("previewKameraScan");
+  const tombolMulai = document.getElementById("btnMulaiScanKamera");
+  const tombolStop = document.getElementById("btnStopScanKamera");
+
+  tombolMulai.disabled = true;
+  try {
+    streamKameraScan = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: {
+          ideal: document.getElementById("kameraScanSelect").value,
+        },
+      },
+      audio: false,
+    });
+
+    video.srcObject = streamKameraScan;
+    video.hidden = false;
+    tombolMulai.hidden = true;
+    tombolStop.hidden = false;
+    await video.play();
+
+    status.textContent = "Kamera aktif. Arahkan QR tiket ke kamera.";
+    waktuFrameScanTerakhir = 0;
+    frameScanKamera = requestAnimationFrame(prosesFrameScanKamera);
+  } catch (error) {
+    console.error("Gagal memulai pemindaian kamera:", error);
+    hentikanScanKamera("");
+    status.textContent =
+      error.name === "NotAllowedError"
+        ? "Akses kamera ditolak. Izinkan kamera melalui pengaturan browser."
+        : error.name === "NotFoundError"
+          ? "Kamera tidak ditemukan pada perangkat ini."
+          : `Kamera gagal dimulai: ${error.message}`;
+  }
+}
+
+function prosesFrameScanKamera(waktuFrame) {
+  if (!streamKameraScan) return;
+
+  const video = document.getElementById("previewKameraScan");
+  if (
+    video.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA &&
+    waktuFrame - waktuFrameScanTerakhir >= 120
+  ) {
+    waktuFrameScanTerakhir = waktuFrame;
+    const skala = Math.min(1, 900 / video.videoWidth);
+    canvasScanKamera.width = Math.round(video.videoWidth * skala);
+    canvasScanKamera.height = Math.round(video.videoHeight * skala);
+
+    contextScanKamera.drawImage(
+      video,
+      0,
+      0,
+      canvasScanKamera.width,
+      canvasScanKamera.height,
+    );
+    const gambar = contextScanKamera.getImageData(
+      0,
+      0,
+      canvasScanKamera.width,
+      canvasScanKamera.height,
+    );
+    const hasil = window.jsQR(gambar.data, gambar.width, gambar.height, {
+      inversionAttempts: "attemptBoth",
+    });
+
+    if (hasil?.data) {
+      document.getElementById("inputScanKode").value =
+        hasil.data.trim().toUpperCase();
+      hentikanScanKamera("QR tiket terbaca. Sedang memverifikasi...");
+      void verifikasiTiketNasi();
+      return;
+    }
+  }
+
+  frameScanKamera = requestAnimationFrame(prosesFrameScanKamera);
+}
+
+function hentikanScanKamera(pesanStatus = "Pemindaian kamera dihentikan.") {
+  if (frameScanKamera !== null) {
+    cancelAnimationFrame(frameScanKamera);
+    frameScanKamera = null;
+  }
+  if (streamKameraScan) {
+    streamKameraScan.getTracks().forEach((track) => track.stop());
+    streamKameraScan = null;
+  }
+
+  const video = document.getElementById("previewKameraScan");
+  video.pause();
+  video.srcObject = null;
+  video.hidden = true;
+  const tombolMulai = document.getElementById("btnMulaiScanKamera");
+  tombolMulai.hidden = false;
+  tombolMulai.disabled = false;
+  document.getElementById("btnStopScanKamera").hidden = true;
+  if (pesanStatus) {
+    document.getElementById("statusScanKamera").textContent = pesanStatus;
+  }
+}
+
 // Verifikasi Scan Barcode Pengambilan Nasi
 async function verifikasiTiketNasi() {
   const kode = document
@@ -808,6 +1238,11 @@ async function verifikasiTiketNasi() {
     .toUpperCase();
   const box = document.getElementById("hasilScanNasi");
   if (!kode) return;
+  if (!db) {
+    box.classList.remove("hidden");
+    box.textContent = "Supabase belum terhubung. Tiket belum dapat diverifikasi.";
+    return;
+  }
 
   let ketemu = null;
   for (const reg of dataPendaftaranRealtime) {
@@ -822,17 +1257,36 @@ async function verifikasiTiketNasi() {
 
   box.classList.remove("hidden");
   if (!ketemu) {
-    box.innerHTML = `<span style="color:#fca5a5;">❌ Kode tiket <strong>${kode}</strong> tidak ditemukan!</span>`;
+    box.innerHTML = `
+      <span class="scan-error">
+        ❌ Kode tiket <strong>${kode}</strong> tidak ditemukan!
+      </span>
+    `;
+    return;
+  }
+  if (ketemu.peserta.sudah_ambil_nasi) {
+    box.innerHTML = `⚠️ Tiket a.n. <strong>${ketemu.peserta.nama}</strong> sudah digunakan untuk mengambil nasi.`;
+    document.getElementById("inputScanKode").value = "";
     return;
   }
 
-  const pesertaBaru = [...ketemu.reg.peserta];
-  pesertaBaru[ketemu.idx].sudah_ambil_nasi = true;
+  const pesertaBaru = ketemu.reg.peserta.map((peserta, idx) =>
+    idx === ketemu.idx ? { ...peserta, sudah_ambil_nasi: true } : peserta,
+  );
 
-  await db
+  const { error } = await db
     .from("pendaftaran_itikaf")
     .update({ peserta: pesertaBaru })
     .eq("id", ketemu.reg.id);
+
+  if (error) {
+    box.innerHTML = `
+      <span class="scan-error">
+        Gagal memperbarui status tiket: ${pesanErrorSupabase(error)}
+      </span>
+    `;
+    return;
+  }
 
   box.innerHTML = `✅ <strong>VALID!</strong> Tiket a.n. <strong>${ketemu.peserta.nama}</strong> (${ketemu.peserta.jk}) — Status pengambilan nasi ditandai SUDAH DIAMBIL.`;
   document.getElementById("inputScanKode").value = "";

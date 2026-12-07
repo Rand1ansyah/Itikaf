@@ -15,6 +15,7 @@
     <!-- Library Supabase, QRCode, & SheetJS (Excel rapi HP & Laptop) -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
   </head>
   <body>
@@ -253,6 +254,16 @@
           <!-- 4. Metode Pembayaran / Infak Konsumsi -->
           <div class="form-section">
             <h3>4. Pembayaran Infak Sahur</h3>
+            <div class="payment-summary">
+              <p>
+                Infak per orang: <strong id="displayHargaPerOrang">Rp0</strong>
+              </p>
+              <p>
+                Total infak untuk
+                <span id="jumlahPesertaPembayaran">0</span> orang:
+                <strong id="displayTotalInfak">Rp0</strong>
+              </p>
+            </div>
             <div class="grid-2">
               <div class="form-group">
                 <label for="metodeBayar">Pilih Metode Pembayaran *</label>
@@ -271,14 +282,12 @@
                 </select>
               </div>
               <div class="form-group">
-                <label for="nominalInfak"
-                  >Nominal Pembayaran / Infak (Rp)</label
-                >
+                <label for="nominalInfak">Pembayaran (Rp)</label>
                 <input
-                  type="number"
+                  type="text"
                   id="nominalInfak"
-                  placeholder="Contoh: 50000"
-                  min="0"
+                  placeholder="Contoh: 50.000"
+                  inputmode="numeric"
                 />
               </div>
             </div>
@@ -289,15 +298,29 @@
                 <strong>Scan QRIS Masjid Al-Falah Grand Depok City:</strong>
               </p>
               <div class="qris-frame">
-                <!-- Ganti dengan gambar QRIS Masjid Al-Falah Anda -->
-                <img
-                  src="qris-alfalah.png"
-                  alt="QRIS Masjid Al-Falah"
-                  onerror="
-                    this.style.display = 'none';
-                    this.nextElementSibling.style.display = 'block';
-                  "
-                />
+                <button
+                  type="button"
+                  id="qrisPreviewButton"
+                  class="qris-preview-button"
+                  aria-label="Perbesar QRIS Masjid Al-Falah"
+                  title="Klik untuk memperbesar"
+                >
+                  <img
+                    src="barcode.jpeg"
+                    alt="QRIS Masjid Al-Falah"
+                    onerror="
+                      this.closest('.qris-frame').querySelector(
+                        '.qris-preview-button',
+                      ).hidden = true;
+                      this.closest('.qris-frame').querySelector(
+                        '.qris-fallback',
+                      ).style.display = 'block';
+                    "
+                  />
+                </button>
+                <small class="qris-click-hint"
+                  >Klik gambar untuk memperbesar</small
+                >
                 <div class="qris-fallback" style="display: none">
                   [ Gambar QRIS Masjid Al-Falah GDC ]
                 </div>
@@ -307,7 +330,7 @@
             <div id="boxInfoTransfer" class="payment-box hidden">
               <p><strong>Rekening Bank Syariah Indonesia (BSI):</strong></p>
               <p class="rek-number">777 777 1218</p>
-              <p>a.n. <strong>DKM Masjid Al-Falah Grand Depok City</strong></p>
+              <p>a.n. <strong>Anggrek Nurul Falah</strong></p>
             </div>
 
             <div id="boxInfoTunai" class="payment-box hidden">
@@ -330,6 +353,30 @@
             ✨ Daftar I'tikaf & Buat Barcode Tiket Nasi
           </button>
         </form>
+
+        <dialog
+          id="qrisModal"
+          class="qris-modal"
+          aria-labelledby="qrisModalTitle"
+        >
+          <div class="qris-modal-header">
+            <h2 id="qrisModalTitle">QRIS Masjid Al-Falah</h2>
+            <button
+              type="button"
+              id="closeQrisModal"
+              class="qris-modal-close"
+              aria-label="Tutup QRIS"
+            >
+              &times;
+            </button>
+          </div>
+          <img
+            src="barcode.jpeg"
+            alt="QRIS Masjid Al-Falah untuk pembayaran"
+            class="qris-modal-image"
+          />
+          <p>Scan kode QRIS ini untuk melakukan pembayaran.</p>
+        </dialog>
 
         <!-- HASIL TIKET & BARCODE PESERTA (Muncul setelah daftar / bisa diprint Bluetooth) -->
         <div id="hasilTiketSection" class="glass-card hidden">
@@ -358,6 +405,50 @@
           <div id="areaKartuBarcode" class="barcode-cards-grid">
             <!-- Kartu barcode individual per peserta dirender di sini -->
           </div>
+        </div>
+
+        <div class="glass-card">
+          <div class="card-header">
+            <h2>🔎 Tampilkan Ulang Barcode Pendaftaran</h2>
+            <p>
+              Kehilangan kertas barcode? Masukkan kode pendaftaran dan nomor
+              WhatsApp PJ untuk menampilkan kembali tiket.
+            </p>
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="cariKodePendaftaran">Kode Pendaftaran</label>
+              <input
+                type="text"
+                id="cariKodePendaftaran"
+                placeholder="Contoh: ALF-123456"
+                autocomplete="off"
+              />
+            </div>
+            <div class="form-group">
+              <label for="cariWaPj">Nomor WhatsApp PJ</label>
+              <input
+                type="tel"
+                id="cariWaPj"
+                placeholder="Nomor yang digunakan saat mendaftar"
+                autocomplete="tel"
+              />
+            </div>
+          </div>
+          <button
+            type="button"
+            id="btnCariBarcodePendaftaran"
+            class="btn-gold"
+            onclick="cariBarcodePendaftaran()"
+          >
+            Tampilkan Barcode
+          </button>
+          <div
+            id="statusCariBarcodePendaftaran"
+            class="scan-result-box hidden"
+            role="status"
+            aria-live="polite"
+          ></div>
         </div>
       </section>
 
@@ -424,6 +515,30 @@
             </div>
 
             <div class="glass-card">
+              <h3>💰 Pengaturan Infak per Orang</h3>
+              <p class="sub-info">
+                Harga ini tampil di menu jama'ah dan totalnya dihitung sesuai
+                jumlah peserta.
+              </p>
+              <div class="form-group">
+                <label for="setHargaPerOrang">Harga infak per orang (Rp)</label>
+                <input
+                  type="text"
+                  id="setHargaPerOrang"
+                  placeholder="0"
+                  inputmode="numeric"
+                />
+              </div>
+              <button
+                type="button"
+                class="btn-gold admin-deadline-button"
+                onclick="simpanHargaPerOrang()"
+              >
+                Simpan Harga
+              </button>
+            </div>
+
+            <div class="glass-card admin-recap-card">
               <h3>📊 Rekap & Download Data Excel</h3>
               <div class="stats-row">
                 <div class="stat-pill">
@@ -498,7 +613,12 @@
                     <option value="QRIS">QRIS</option>
                     <option value="Transfer BSI">Transfer BSI</option>
                   </select>
-                  <input type="number" id="admNominal" placeholder="Rp" />
+                  <input
+                    type="text"
+                    id="admNominal"
+                    placeholder="Rp"
+                    inputmode="numeric"
+                  />
                 </div>
               </div>
             </div>
@@ -514,7 +634,7 @@
               <input
                 type="text"
                 id="inputScanKode"
-                placeholder="Scan barcode peserta dengan scanner / ketik Kode Tiket (misal: ALF-2026-XXXX-1)"
+                placeholder="Fokuskan kolom ini, lalu scan dengan alat Bluetooth atau ketik kode tiket"
               />
               <button
                 type="button"
@@ -524,6 +644,41 @@
                 Cek & Tandai Ambil Nasi
               </button>
             </div>
+            <p class="scan-method-hint">
+              Scanner Bluetooth bisa langsung membaca kode ke kolom di atas.
+              Untuk kamera HP, pilih kamera depan atau belakang lalu mulai scan.
+            </p>
+            <div class="scan-camera-controls">
+              <select
+                id="kameraScanSelect"
+                aria-label="Pilih kamera untuk scan"
+              >
+                <option value="environment">Kamera belakang</option>
+                <option value="user">Kamera depan</option>
+              </select>
+              <button type="button" id="btnMulaiScanKamera" class="btn-gold">
+                📷 Mulai Scan Kamera
+              </button>
+              <button
+                type="button"
+                id="btnStopScanKamera"
+                class="btn-secondary-sm"
+                hidden
+              >
+                Hentikan Kamera
+              </button>
+            </div>
+            <p id="statusScanKamera" class="sub-info" aria-live="polite">
+              Kamera belum aktif.
+            </p>
+            <video
+              id="previewKameraScan"
+              class="camera-scan-preview"
+              autoplay
+              muted
+              playsinline
+              hidden
+            ></video>
             <div id="hasilScanNasi" class="scan-result-box hidden"></div>
           </div>
 
@@ -546,6 +701,7 @@
                     <th>Kode & Tgl Daftar</th>
                     <th>Penanggung Jawab</th>
                     <th>Anggota Rombongan (Barcode)</th>
+                    <th>Sudah Ambil Nasi</th>
                     <th>Malam I'tikaf</th>
                     <th>Pembayaran & Bukti</th>
                     <th>Aksi Admin</th>
@@ -553,7 +709,7 @@
                 </thead>
                 <tbody id="tbodyJamaah">
                   <tr>
-                    <td colspan="6" class="text-center">
+                    <td colspan="7" class="text-center">
                       Memuat data dari Supabase...
                     </td>
                   </tr>
