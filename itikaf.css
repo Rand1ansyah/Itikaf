@@ -617,6 +617,16 @@ select:focus {
   margin-bottom: 20px;
 }
 
+#statusPrinter,
+.printer-help {
+  font-size: 0.82rem;
+  margin: 8px 0;
+}
+
+.printer-help {
+  color: var(--text-muted);
+}
+
 .barcode-cards-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));

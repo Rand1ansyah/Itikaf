@@ -41,6 +41,9 @@ let frameScanKamera = null;
 let waktuFrameScanTerakhir = 0;
 let canvasScanKamera = null;
 let contextScanKamera = null;
+let printerBluetooth = null;
+let printerSedangMencetak = false;
+let dataTiketCetak = null;
 
 // Kumpulan Kata-kata Penyemangat Lailatul Qadar
 const KATA_PENYEMANGAT = [
@@ -55,6 +58,7 @@ const KATA_PENYEMANGAT = [
 // INISIALISASI SAAT HALAMAN DIMUAT
 // =========================================================
 document.addEventListener("DOMContentLoaded", () => {
+  void muatPrinterBluetooth();
   initJamRealtime();
   initKataPenyemangat();
   setTanggalPengisianOtomatis();
@@ -700,6 +704,7 @@ function tampilkanKartuBarcode(data, gulirKeTiket = true) {
         minute: "2-digit",
       })} WIB`;
   const logoMasjid = document.getElementById("masjidLogo").src;
+  dataTiketCetak = { data, teksWaktuDaftar };
   section.classList.remove("hidden");
 
   grid.innerHTML = "";
@@ -774,8 +779,206 @@ function tampilkanKartuBarcode(data, gulirKeTiket = true) {
   if (gulirKeTiket) section.scrollIntoView({ behavior: "smooth" });
 }
 
-function printThermalBluetooth() {
-  window.print();
+async function muatPrinterBluetooth() {
+  const status = document.getElementById("statusPrinter");
+  if (!("serial" in navigator)) {
+    status.textContent =
+      "Cetak Bluetooth langsung tidak tersedia. Gunakan Chrome Android terbaru melalui HTTPS atau dialog cetak browser.";
+    document.getElementById("btnPilihPrinter").disabled = true;
+    return;
+  }
+  try {
+    const ports = await navigator.serial.getPorts();
+    const bluetoothPorts = ports.filter(
+      (port) => port.getInfo().bluetoothServiceClassId,
+    );
+    if (bluetoothPorts.length === 1 && !printerBluetooth) {
+      printerBluetooth = bluetoothPorts[0];
+      status.textContent =
+        "Printer Bluetooth tersimpan; koneksi akan dibuka saat mencetak.";
+    } else if (bluetoothPorts.length > 1 && !printerBluetooth) {
+      status.textContent =
+        "Ada beberapa printer tersimpan. Pilih printer yang akan digunakan.";
+    }
+  } catch (err) {
+    console.error("Gagal memuat printer Bluetooth:", err);
+    status.textContent =
+      "Gagal memuat printer tersimpan. Pilih printer kembali.";
+  }
+}
+
+async function pilihPrinterBluetooth() {
+  if (printerSedangMencetak) {
+    alert("Tunggu sampai proses cetak selesai.");
+    return;
+  }
+  if (!("serial" in navigator)) {
+    alert(
+      "Cetak Bluetooth langsung memerlukan Chrome Android terbaru dan HTTPS.",
+    );
+    return;
+  }
+  try {
+    const port = await navigator.serial.requestPort({
+      filters: [{ bluetoothServiceClassId: 0x1101 }],
+    });
+    printerBluetooth = port;
+    document.getElementById("statusPrinter").textContent =
+      "Printer Bluetooth dipilih; koneksi akan dibuka saat mencetak.";
+  } catch (err) {
+    if (err.name === "NotFoundError") {
+      document.getElementById("statusPrinter").textContent = printerBluetooth
+        ? "Pemilihan dibatalkan atau printer tidak ditemukan; printer sebelumnya tetap dipilih."
+        : "Pemilihan dibatalkan atau printer tidak ditemukan. Pastikan printer sudah dipasangkan di Android.";
+      return;
+    }
+    console.error("Gagal memilih printer Bluetooth:", err);
+    alert("Gagal memilih printer Bluetooth: " + err.message);
+  }
+}
+
+function buatGambarTiketThermal(peserta, data, waktu, qr, logo) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 384;
+  const ctx = canvas.getContext("2d");
+  if (!ctx || !qr) throw new Error("Gambar QR tiket tidak tersedia.");
+  const lines = [];
+  ctx.font = "22px sans-serif";
+  const teks = [
+    "MASJID AL-FALAH GDC",
+    "TIKET KONSUMSI I'TIKAF",
+    "------------------------",
+    `Daftar: ${waktu}`,
+    `Nama: ${peserta.nama} (${peserta.jk === "Laki-laki" ? "L" : "P"})`,
+    `PJ: ${data.nama_pj}`,
+    `Kode: ${peserta.id_tiket}`,
+    `Malam: ${data.malam_ke.join(", ")}`,
+  ];
+  for (const text of teks) {
+    let line = "";
+    for (const word of text.split(/\s+/)) {
+      const next = line ? `${line} ${word}` : word;
+      if (ctx.measureText(next).width > 360 && line) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = next;
+      }
+    }
+    if (line) lines.push(line);
+  }
+  canvas.height = lines.length * 30 + 380;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const logoHeight = Math.min(
+    90,
+    (90 * logo.naturalHeight) / logo.naturalWidth,
+  );
+  const logoWidth = (logoHeight * logo.naturalWidth) / logo.naturalHeight;
+  ctx.drawImage(logo, (384 - logoWidth) / 2, 8, logoWidth, logoHeight);
+  ctx.fillStyle = "#000";
+  ctx.font = "22px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  lines.forEach((line, index) =>
+    ctx.fillText(line, 192, 108 + index * 30, 360),
+  );
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(qr, 82, lines.length * 30 + 118, 220, 220);
+  ctx.fillText(
+    "Tunjukkan saat ambil nasi sahur",
+    192,
+    lines.length * 30 + 348,
+    360,
+  );
+  return canvas;
+}
+
+async function kirimGambarThermal(writer, canvas) {
+  const ctx = canvas.getContext("2d");
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  const bytesPerRow = canvas.width / 8;
+  for (let start = 0; start < canvas.height; start += 128) {
+    const height = Math.min(128, canvas.height - start);
+    const data = new Uint8Array(8 + bytesPerRow * height);
+    data.set([0x1d, 0x76, 0x30, 0, bytesPerRow, 0, height, 0]);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < canvas.width; x++) {
+        const pixel = ((start + y) * canvas.width + x) * 4;
+        if (
+          pixels[pixel] * 0.299 +
+            pixels[pixel + 1] * 0.587 +
+            pixels[pixel + 2] * 0.114 <
+          180
+        ) {
+          data[8 + y * bytesPerRow + (x >> 3)] |= 0x80 >> (x & 7);
+        }
+      }
+    }
+    await writer.write(data);
+  }
+}
+
+async function printThermalBluetooth() {
+  if (!printerBluetooth) {
+    window.print();
+    return;
+  }
+  if (printerSedangMencetak) {
+    alert("Tunggu sampai proses cetak selesai.");
+    return;
+  }
+  printerSedangMencetak = true;
+  const status = document.getElementById("statusPrinter");
+  const port = printerBluetooth;
+  let writer;
+  let opened = false;
+  try {
+    if (!dataTiketCetak || !dataTiketCetak.data.peserta.length) {
+      throw new Error("Tidak ada tiket untuk dicetak.");
+    }
+    const logo = document.getElementById("masjidLogo");
+    await logo.decode();
+    const { data, teksWaktuDaftar } = dataTiketCetak;
+    const images = data.peserta.map((peserta, index) =>
+      buatGambarTiketThermal(
+        peserta,
+        data,
+        teksWaktuDaftar,
+        document.querySelector(
+          `#qr-print-${index} canvas, #qr-print-${index} img`,
+        ),
+        logo,
+      ),
+    );
+    status.textContent = "Menghubungkan printer Bluetooth...";
+    await port.open({ baudRate: 9600 });
+    opened = true;
+    writer = port.writable.getWriter();
+    await writer.write(new Uint8Array([0x1b, 0x40]));
+    for (const image of images) {
+      await kirimGambarThermal(writer, image);
+      await writer.write(new Uint8Array([0x0a, 0x0a, 0x0a]));
+    }
+    status.textContent = "Data cetak telah dikirim ke printer Bluetooth.";
+  } catch (err) {
+    console.error("Gagal mencetak melalui Bluetooth:", err);
+    status.textContent =
+      "Cetak gagal. Periksa printer, koneksi Bluetooth, dan kertas.";
+    alert("Gagal mencetak melalui Bluetooth: " + err.message);
+  } finally {
+    if (writer) writer.releaseLock();
+    if (opened) {
+      try {
+        await port.close();
+      } catch (err) {
+        console.error("Gagal menutup koneksi printer:", err);
+        status.textContent =
+          "Data mungkin telah dikirim, tetapi koneksi printer gagal ditutup. Muat ulang halaman.";
+      }
+    }
+    printerSedangMencetak = false;
+  }
 }
 
 function cetakBarcodeUlang(id) {

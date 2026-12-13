@@ -74,6 +74,29 @@
     </header>
 
     <main class="container">
+      <div class="glass-card">
+        <div class="card-header">
+          <h2>🖨️ Printer Bluetooth</h2>
+        </div>
+        <button
+          type="button"
+          class="btn-gold"
+          id="btnPilihPrinter"
+          onclick="pilihPrinterBluetooth()"
+        >
+          🔗 Pilih Printer Bluetooth
+        </button>
+        <p id="statusPrinter" role="status" aria-live="polite">
+          Pasangkan printer di pengaturan Bluetooth Android, lalu pilih printer
+          di sini.
+        </p>
+        <p class="printer-help">
+          Pemilihan pertama memerlukan izin Chrome. Gunakan Chrome Android
+          terbaru dan situs HTTPS. Nama printer ditampilkan di pemilih perangkat
+          Chrome. Jika belum memilih printer, tombol cetak membuka dialog cetak
+          browser.
+        </p>
+      </div>
       <!-- ==================== MENU JAMA'AH ==================== -->
       <section id="viewJamaah" class="view-section active">
         <div id="formClosedNotice" class="alert-closed hidden">
@@ -395,7 +418,10 @@
               class="btn-gold"
               onclick="printThermalBluetooth()"
             >
-              🖨️ Cetak Struk / Printer Bluetooth (58mm)
+              🖨️ Cetak Struk (58mm)
+            </button>
+            <button type="button" class="btn-gold" onclick="window.print()">
+              Cetak melalui browser
             </button>
             <a id="btnWaAdminAlFalah" href="#" target="_blank" class="btn-wa">
               💬 Konfirmasi ke WA Admin (0856-7994-100)
