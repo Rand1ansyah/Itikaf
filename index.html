@@ -706,6 +706,29 @@
               hidden
             ></video>
             <div id="hasilScanNasi" class="scan-result-box hidden"></div>
+            <dialog
+              id="modalHasilScan"
+              class="scan-modal"
+              aria-labelledby="judulHasilScan"
+              aria-describedby="pesanHasilScan"
+            >
+              <div
+                id="ikonHasilScan"
+                class="scan-modal-icon"
+                aria-hidden="true"
+              ></div>
+              <h2 id="judulHasilScan"></h2>
+              <p id="pesanHasilScan"></p>
+              <p id="detailHasilScan" class="scan-modal-detail"></p>
+              <p
+                id="statusSuaraScan"
+                class="scan-modal-audio"
+                role="status"
+              ></p>
+              <button type="button" class="btn-gold" id="tutupHasilScan">
+                Tutup
+              </button>
+            </dialog>
           </div>
 
           <!-- Baris 4: Tabel Realtime Data Jama'ah Terdaftar -->

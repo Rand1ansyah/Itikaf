@@ -41,6 +41,8 @@ let frameScanKamera = null;
 let waktuFrameScanTerakhir = 0;
 let canvasScanKamera = null;
 let contextScanKamera = null;
+let audioScan = null;
+let verifikasiScanBerjalan = false;
 let printerBluetooth = null;
 let printerSedangMencetak = false;
 let dataTiketCetak = null;
@@ -87,6 +89,13 @@ document.addEventListener("DOMContentLoaded", () => {
     .addEventListener("click", () => qrisModal.close());
   qrisModal.addEventListener("click", (event) => {
     if (event.target === qrisModal) qrisModal.close();
+  });
+  const modalHasilScan = document.getElementById("modalHasilScan");
+  document
+    .getElementById("tutupHasilScan")
+    .addEventListener("click", () => modalHasilScan.close());
+  modalHasilScan.addEventListener("close", () => {
+    document.getElementById("inputScanKode").focus();
   });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && qrisModal.open) {
@@ -1301,6 +1310,7 @@ async function simpanDariAdmin() {
 }
 
 async function mulaiScanKamera() {
+  void siapkanSuaraScan();
   const status = document.getElementById("statusScanKamera");
   if (!navigator.mediaDevices?.getUserMedia) {
     status.textContent =
@@ -1428,18 +1438,83 @@ function hentikanScanKamera(pesanStatus = "Pemindaian kamera dihentikan.") {
   }
 }
 
+async function siapkanSuaraScan() {
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) throw new Error("AudioContext tidak didukung browser.");
+    if (!audioScan) audioScan = new AudioContext();
+    if (audioScan.state === "suspended") await audioScan.resume();
+    return audioScan.state === "running";
+  } catch (error) {
+    console.warn("Suara scan tidak dapat disiapkan:", error);
+    return false;
+  }
+}
+
+async function bunyikanHasilScan(sukses, suaraSiap) {
+  const status = document.getElementById("statusSuaraScan");
+  try {
+    if (!(await suaraSiap)) throw new Error("Audio browser tidak aktif.");
+    const awal = audioScan.currentTime;
+    const frekuensi = sukses ? [660, 880] : [330, 220];
+    frekuensi.forEach((hz, index) => {
+      const oscillator = audioScan.createOscillator();
+      const volume = audioScan.createGain();
+      const mulai = awal + index * 0.16;
+      oscillator.type = "sine";
+      oscillator.frequency.value = hz;
+      volume.gain.setValueAtTime(0.0001, mulai);
+      volume.gain.exponentialRampToValueAtTime(0.2, mulai + 0.02);
+      volume.gain.exponentialRampToValueAtTime(0.0001, mulai + 0.14);
+      oscillator.connect(volume);
+      volume.connect(audioScan.destination);
+      oscillator.onended = () => {
+        oscillator.disconnect();
+        volume.disconnect();
+      };
+      oscillator.start(mulai);
+      oscillator.stop(mulai + 0.15);
+    });
+  } catch (error) {
+    console.warn("Suara hasil scan tidak dapat diputar:", error);
+    status.textContent =
+      "Suara tidak tersedia. Periksa izin dan volume perangkat.";
+  }
+}
+
+function tampilkanHasilScan(sukses, judul, pesan, detail, suaraSiap) {
+  const box = document.getElementById("hasilScanNasi");
+  box.classList.remove("hidden");
+  box.classList.toggle("lookup-status-error", !sukses);
+  box.textContent = `${judul} ${pesan} ${detail}`;
+
+  const modal = document.getElementById("modalHasilScan");
+  modal.classList.toggle("scan-modal-error", !sukses);
+  document.getElementById("ikonHasilScan").textContent = sukses ? "✅" : "⚠️";
+  document.getElementById("judulHasilScan").textContent = judul;
+  document.getElementById("pesanHasilScan").textContent = pesan;
+  document.getElementById("detailHasilScan").textContent = detail;
+  document.getElementById("statusSuaraScan").textContent = "";
+  if (!modal.open) modal.showModal();
+  void bunyikanHasilScan(sukses, suaraSiap);
+}
+
 // Verifikasi Scan Barcode Pengambilan Nasi
 async function verifikasiTiketNasi() {
   const kode = document
     .getElementById("inputScanKode")
     .value.trim()
     .toUpperCase();
-  const box = document.getElementById("hasilScanNasi");
-  if (!kode) return;
+  if (!kode || verifikasiScanBerjalan) return;
+  const suaraSiap = siapkanSuaraScan();
   if (!db) {
-    box.classList.remove("hidden");
-    box.textContent =
-      "Supabase belum terhubung. Tiket belum dapat diverifikasi.";
+    tampilkanHasilScan(
+      false,
+      "Verifikasi Belum Berhasil",
+      "Mohon maaf, tiket belum dapat diverifikasi.",
+      "Supabase belum terhubung. Silakan periksa koneksi dan coba kembali.",
+      suaraSiap,
+    );
     return;
   }
 
@@ -1454,17 +1529,25 @@ async function verifikasiTiketNasi() {
     }
   }
 
-  box.classList.remove("hidden");
   if (!ketemu) {
-    box.innerHTML = `
-      <span class="scan-error">
-        ❌ Kode tiket <strong>${kode}</strong> tidak ditemukan!
-      </span>
-    `;
+    tampilkanHasilScan(
+      false,
+      "Tiket Tidak Ditemukan",
+      "Mohon maaf, tiket belum terdaftar. Silakan periksa kembali kode tiket.",
+      `Kode tiket: ${kode}`,
+      suaraSiap,
+    );
+    document.getElementById("inputScanKode").value = "";
     return;
   }
   if (ketemu.peserta.sudah_ambil_nasi) {
-    box.innerHTML = `⚠️ Tiket a.n. <strong>${ketemu.peserta.nama}</strong> sudah digunakan untuk mengambil nasi.`;
+    tampilkanHasilScan(
+      false,
+      "Tiket Sudah Digunakan",
+      "Mohon maaf, tiket ini sudah digunakan untuk mengambil nasi sahur.",
+      `Atas nama: ${ketemu.peserta.nama}`,
+      suaraSiap,
+    );
     document.getElementById("inputScanKode").value = "";
     return;
   }
@@ -1473,21 +1556,46 @@ async function verifikasiTiketNasi() {
     idx === ketemu.idx ? { ...peserta, sudah_ambil_nasi: true } : peserta,
   );
 
-  const { error } = await db
-    .from("pendaftaran_itikaf")
-    .update({ peserta: pesertaBaru })
-    .eq("id", ketemu.reg.id);
+  verifikasiScanBerjalan = true;
+  let error;
+  try {
+    ({ error } = await db
+      .from("pendaftaran_itikaf")
+      .update({ peserta: pesertaBaru })
+      .eq("id", ketemu.reg.id));
+  } catch (err) {
+    console.error("Gagal memverifikasi tiket:", err);
+    tampilkanHasilScan(
+      false,
+      "Verifikasi Belum Berhasil",
+      "Mohon maaf, status tiket belum dapat dipastikan.",
+      "Periksa koneksi dan status tiket sebelum mencoba kembali.",
+      suaraSiap,
+    );
+    return;
+  } finally {
+    verifikasiScanBerjalan = false;
+  }
 
   if (error) {
-    box.innerHTML = `
-      <span class="scan-error">
-        Gagal memperbarui status tiket: ${pesanErrorSupabase(error)}
-      </span>
-    `;
+    tampilkanHasilScan(
+      false,
+      "Verifikasi Belum Berhasil",
+      "Mohon maaf, status tiket belum berhasil diperbarui.",
+      pesanErrorSupabase(error),
+      suaraSiap,
+    );
     return;
   }
 
-  box.innerHTML = `✅ <strong>VALID!</strong> Tiket a.n. <strong>${ketemu.peserta.nama}</strong> (${ketemu.peserta.jk}) — Status pengambilan nasi ditandai SUDAH DIAMBIL.`;
+  ketemu.reg.peserta = pesertaBaru;
+  tampilkanHasilScan(
+    true,
+    "Alhamdulillah, Tiket Valid!",
+    "Silakan menikmati nasi sahur. Semoga ibadah dan sahurnya penuh keberkahan.",
+    `Atas nama: ${ketemu.peserta.nama} (${ketemu.peserta.jk}). Status: sudah diambil.`,
+    suaraSiap,
+  );
   document.getElementById("inputScanKode").value = "";
   muatDataPendaftaran();
 }

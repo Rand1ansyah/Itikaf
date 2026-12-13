@@ -820,6 +820,53 @@ select:focus {
   border: 1px solid var(--emerald);
 }
 
+.scan-modal {
+  width: min(90vw, 430px);
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 24px);
+  margin: auto;
+  padding: 28px 24px;
+  border: 2px solid #059669;
+  border-radius: 18px;
+  background: #fff;
+  color: #0f172a;
+  text-align: center;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5);
+}
+
+.scan-modal::backdrop {
+  background: rgba(2, 6, 23, 0.82);
+}
+
+.scan-modal.scan-modal-error {
+  border-color: #dc2626;
+}
+
+.scan-modal-icon {
+  font-size: 2.8rem;
+  margin-bottom: 8px;
+}
+
+.scan-modal h2 {
+  color: #047857;
+  margin-bottom: 12px;
+}
+
+.scan-modal.scan-modal-error h2 {
+  color: #b91c1c;
+}
+
+.scan-modal p {
+  margin-bottom: 12px;
+}
+
+.scan-modal-detail,
+.scan-modal-audio {
+  color: #475569;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
 .lookup-status-error {
   color: #fecaca;
   background: rgba(239, 68, 68, 0.16);
