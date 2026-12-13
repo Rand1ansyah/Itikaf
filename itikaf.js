@@ -1456,16 +1456,17 @@ async function bunyikanHasilScan(sukses, suaraSiap) {
   try {
     if (!(await suaraSiap)) throw new Error("Audio browser tidak aktif.");
     const awal = audioScan.currentTime;
-    const frekuensi = sukses ? [660, 880] : [330, 220];
+    const frekuensi = sukses ? [660, 784, 988] : [440, 330, 330];
     frekuensi.forEach((hz, index) => {
       const oscillator = audioScan.createOscillator();
       const volume = audioScan.createGain();
-      const mulai = awal + index * 0.16;
-      oscillator.type = "sine";
+      const mulai = awal + index * 0.42;
+      oscillator.type = "triangle";
       oscillator.frequency.value = hz;
       volume.gain.setValueAtTime(0.0001, mulai);
-      volume.gain.exponentialRampToValueAtTime(0.2, mulai + 0.02);
-      volume.gain.exponentialRampToValueAtTime(0.0001, mulai + 0.14);
+      volume.gain.exponentialRampToValueAtTime(0.32, mulai + 0.03);
+      volume.gain.setValueAtTime(0.32, mulai + 0.25);
+      volume.gain.exponentialRampToValueAtTime(0.0001, mulai + 0.34);
       oscillator.connect(volume);
       volume.connect(audioScan.destination);
       oscillator.onended = () => {
@@ -1473,7 +1474,7 @@ async function bunyikanHasilScan(sukses, suaraSiap) {
         volume.disconnect();
       };
       oscillator.start(mulai);
-      oscillator.stop(mulai + 0.15);
+      oscillator.stop(mulai + 0.35);
     });
   } catch (error) {
     console.warn("Suara hasil scan tidak dapat diputar:", error);
