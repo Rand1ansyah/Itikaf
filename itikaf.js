@@ -129,6 +129,12 @@ document.addEventListener("DOMContentLoaded", () => {
       void verifikasiTiketNasi();
     });
   document
+    .getElementById("formResetJamaah")
+    .addEventListener("submit", (event) => {
+      event.preventDefault();
+      void resetDataJamaah();
+    });
+  document
     .getElementById("inputScanKode")
     .addEventListener("keydown", (event) => {
       if (event.key === "Enter") {
@@ -1034,6 +1040,103 @@ function loginAdmin() {
     renderTabelAdmin();
   } else {
     alert("PIN Admin salah!");
+  }
+}
+
+async function resetDataJamaah() {
+  const status = document.getElementById("statusResetJamaah");
+  const tombol = document.getElementById("btnResetJamaah");
+  const email = document.getElementById("emailResetJamaah").value.trim();
+  const passwordInput = document.getElementById("passwordResetJamaah");
+  const password = passwordInput.value;
+
+  if (!email || !password) {
+    status.textContent = "Masukkan email dan password admin Supabase.";
+    return;
+  }
+  if (!window.supabase) {
+    status.textContent = "Supabase tidak tersedia. Muat ulang halaman.";
+    return;
+  }
+  const konfirmasi = prompt(
+    "Seluruh pendaftaran dan data alumni akan dihapus permanen. " +
+      "File bukti pembayaran tidak dihapus. Ketik HAPUS SEMUA untuk melanjutkan.",
+  );
+  if (konfirmasi !== "HAPUS SEMUA") {
+    passwordInput.value = "";
+    status.textContent = "Reset dibatalkan; tidak ada data yang dihapus.";
+    return;
+  }
+
+  passwordInput.value = "";
+  tombol.disabled = true;
+  status.textContent = "Memverifikasi akun admin...";
+  let clientReset = null;
+  let sudahLogin = false;
+  try {
+    clientReset = window.supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_ANON_KEY,
+      {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false,
+        },
+      },
+    );
+    const { error: errorLogin } = await clientReset.auth.signInWithPassword({
+      email,
+      password,
+    });
+    if (errorLogin) {
+      console.error("Login admin untuk reset gagal:", errorLogin);
+      status.textContent =
+        "Login admin gagal. Periksa akun Supabase dan coba kembali.";
+      return;
+    }
+    sudahLogin = true;
+    status.textContent = "Menghapus data jama'ah...";
+    const { data, error } = await clientReset.rpc("reset_data_jamaah");
+    if (error) {
+      console.error("Reset data jama'ah gagal:", error);
+      status.textContent =
+        error.code === "42501"
+          ? "Akun ini tidak memiliki izin reset. Periksa pengaturan admin di Supabase."
+          : `Reset gagal atau statusnya belum dapat dipastikan: ${pesanErrorSupabase(error)} Periksa data sebelum mencoba lagi.`;
+      return;
+    }
+    if (
+      !data ||
+      !Number.isInteger(data.pendaftaran) ||
+      !Number.isInteger(data.alumni)
+    ) {
+      status.textContent =
+        "Respons reset tidak dikenal; status belum dapat dipastikan. Periksa data sebelum mencoba lagi.";
+      return;
+    }
+    status.textContent = `Reset berhasil: ${data.pendaftaran} pendaftaran dan ${data.alumni} data alumni dihapus. File bukti pembayaran tetap disimpan.`;
+    try {
+      await muatDataPendaftaran();
+    } catch (error) {
+      console.error("Gagal memuat ulang daftar setelah reset:", error);
+      status.textContent += " Gagal memuat ulang daftar; muat ulang halaman.";
+    }
+  } catch (error) {
+    console.error("Gagal menjalankan reset data jama'ah:", error);
+    status.textContent =
+      "Reset gagal atau statusnya belum dapat dipastikan. Periksa koneksi dan data sebelum mencoba lagi.";
+  } finally {
+    if (clientReset && sudahLogin) {
+      try {
+        const { error } = await clientReset.auth.signOut({ scope: "local" });
+        if (error) throw error;
+      } catch (error) {
+        console.error("Gagal menutup sesi admin reset:", error);
+        status.textContent += " Sesi reset gagal ditutup; tutup halaman ini.";
+      }
+    }
+    tombol.disabled = false;
   }
 }
 
