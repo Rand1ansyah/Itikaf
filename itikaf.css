@@ -658,6 +658,10 @@ select:focus {
   font-size: 0.7rem;
 }
 
+.btn-download-ticket {
+  margin-top: 12px;
+}
+
 .barcode-card h4 {
   font-size: 1rem;
   margin-bottom: 4px;

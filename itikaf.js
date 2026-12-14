@@ -789,6 +789,16 @@ function tampilkanKartuBarcode(data, gulirKeTiket = true) {
       width: 110,
       height: 110,
     });
+
+    const tombolUnduh = document.createElement("button");
+    tombolUnduh.type = "button";
+    tombolUnduh.className = "btn-gold btn-download-ticket";
+    tombolUnduh.textContent = "Unduh Barcode PNG";
+    tombolUnduh.setAttribute("aria-label", `Unduh barcode ${p.nama}`);
+    tombolUnduh.addEventListener("click", () => {
+      void unduhBarcodePeserta(p, data, teksWaktuDaftar, card, tombolUnduh);
+    });
+    card.appendChild(tombolUnduh);
   });
 
   // Link Konfirmasi langsung ke WA Admin Al-Falah (08567994100)
@@ -809,6 +819,145 @@ function tampilkanKartuBarcode(data, gulirKeTiket = true) {
     `https://wa.me/${WA_ADMIN_ALFALAH}?text=${pesanWa}`;
 
   if (gulirKeTiket) section.scrollIntoView({ behavior: "smooth" });
+}
+
+function buatGambarKartuPeserta(peserta, data, waktu, qr, logo) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 720;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Gambar kartu tidak dapat disiapkan.");
+
+  const lebarTeks = 640;
+  const font = '"Plus Jakarta Sans", sans-serif';
+  function pisahkanTeks(teks, jenisFont) {
+    ctx.font = jenisFont;
+    const hasil = [];
+    let baris = "";
+    for (const kata of teks.trim().split(/\s+/)) {
+      const gabungan = baris ? `${baris} ${kata}` : kata;
+      if (ctx.measureText(gabungan).width <= lebarTeks) {
+        baris = gabungan;
+        continue;
+      }
+      if (baris) hasil.push(baris);
+      baris = "";
+      for (const huruf of kata) {
+        if (baris && ctx.measureText(baris + huruf).width > lebarTeks) {
+          hasil.push(baris);
+          baris = "";
+        }
+        baris += huruf;
+      }
+    }
+    if (baris) hasil.push(baris);
+    return hasil.length ? hasil : [""];
+  }
+
+  const nama = pisahkanTeks(peserta.nama, `700 34px ${font}`);
+  const detail = pisahkanTeks(
+    `${peserta.jk} • PJ: ${data.nama_pj}`,
+    `24px ${font}`,
+  );
+  const kode = pisahkanTeks(peserta.id_tiket, "700 26px monospace");
+  const malam = pisahkanTeks(
+    `Malam: ${data.malam_ke.join(", ")}`,
+    `23px ${font}`,
+  );
+  const tanggal = pisahkanTeks(`Terdaftar: ${waktu}`, `21px ${font}`);
+  const tinggiKode = kode.length * 34 + 20;
+  canvas.height =
+    225 +
+    nama.length * 44 +
+    detail.length * 34 +
+    300 +
+    24 +
+    tinggiKode +
+    20 +
+    malam.length * 32 +
+    12 +
+    tanggal.length * 30 +
+    36;
+
+  function kotakBulat(x, y, lebar, tinggi, radius) {
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.arcTo(x + lebar, y, x + lebar, y + tinggi, radius);
+    ctx.arcTo(x + lebar, y + tinggi, x, y + tinggi, radius);
+    ctx.arcTo(x, y + tinggi, x, y, radius);
+    ctx.arcTo(x, y, x + lebar, y, radius);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.fillStyle = "#d49b27";
+  kotakBulat(0, 0, canvas.width, canvas.height, 24);
+  ctx.fillStyle = "#fff";
+  kotakBulat(0, 10, canvas.width, canvas.height - 10, 24);
+
+  const skalaLogo = Math.min(160 / logo.naturalWidth, 100 / logo.naturalHeight);
+  const lebarLogo = logo.naturalWidth * skalaLogo;
+  const tinggiLogo = logo.naturalHeight * skalaLogo;
+  ctx.drawImage(logo, (720 - lebarLogo) / 2, 40, lebarLogo, tinggiLogo);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  ctx.fillStyle = "#059669";
+  ctx.font = `700 25px ${font}`;
+  ctx.fillText("MASJID AL-FALAH GDC", 360, 155);
+
+  let y = 195;
+  function tulisBaris(baris, jenisFont, warna, tinggiBaris) {
+    ctx.font = jenisFont;
+    ctx.fillStyle = warna;
+    for (const teks of baris) {
+      ctx.fillText(teks, 360, y);
+      y += tinggiBaris;
+    }
+  }
+  tulisBaris(nama, `700 34px ${font}`, "#0f172a", 44);
+  tulisBaris(detail, `24px ${font}`, "#475569", 34);
+  y += 20;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(qr, 210, y, 300, 300);
+  ctx.imageSmoothingEnabled = true;
+  y += 324;
+  ctx.fillStyle = "#f1f5f9";
+  kotakBulat(32, y, 656, tinggiKode, 12);
+  y += 10;
+  tulisBaris(kode, "700 26px monospace", "#0f172a", 34);
+  y += 20;
+  tulisBaris(malam, `23px ${font}`, "#334155", 32);
+  y += 12;
+  tulisBaris(tanggal, `21px ${font}`, "#64748b", 30);
+  return canvas;
+}
+
+async function unduhBarcodePeserta(peserta, data, waktu, card, tombol) {
+  tombol.disabled = true;
+  try {
+    const logo = card.querySelector(".ticket-mosque-logo");
+    const qr = card.querySelector(".qr-box canvas, .qr-box img");
+    if (!logo || !qr || !peserta.id_tiket) {
+      throw new Error("Gambar atau kode tiket tidak tersedia.");
+    }
+    await logo.decode();
+    if (qr instanceof HTMLImageElement) await qr.decode();
+    if (document.fonts) await document.fonts.ready;
+    const canvas = buatGambarKartuPeserta(peserta, data, waktu, qr, logo);
+    const gambar = canvas.toDataURL("image/png");
+    if (!gambar.startsWith("data:image/png;base64,")) {
+      throw new Error("Gambar PNG tidak dapat dibuat.");
+    }
+    const link = document.createElement("a");
+    link.href = gambar;
+    link.download = `Tiket-${peserta.id_tiket.replace(/[^a-zA-Z0-9_-]/g, "-")}.png`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  } catch (error) {
+    console.error("Gagal mengunduh barcode:", error);
+    alert("Gagal mengunduh barcode. Periksa gambar tiket dan coba kembali.");
+  } finally {
+    tombol.disabled = false;
+  }
 }
 
 async function muatPrinterBluetooth() {
