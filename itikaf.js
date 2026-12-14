@@ -899,12 +899,14 @@ function buatGambarTiketThermal(peserta, data, waktu, qr, logo) {
     }
     if (line) lines.push(line);
   }
-  canvas.height = lines.length * 30 + 380;
+  const batasLogo = 180;
+  const awalTeks = batasLogo + 18;
+  canvas.height = lines.length * 30 + awalTeks + 272;
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   const logoHeight = Math.min(
-    90,
-    (90 * logo.naturalHeight) / logo.naturalWidth,
+    batasLogo,
+    (batasLogo * logo.naturalHeight) / logo.naturalWidth,
   );
   const logoWidth = (logoHeight * logo.naturalWidth) / logo.naturalHeight;
   ctx.drawImage(logo, (384 - logoWidth) / 2, 8, logoWidth, logoHeight);
@@ -913,14 +915,14 @@ function buatGambarTiketThermal(peserta, data, waktu, qr, logo) {
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
   lines.forEach((line, index) =>
-    ctx.fillText(line, 192, 108 + index * 30, 360),
+    ctx.fillText(line, 192, awalTeks + index * 30, 360),
   );
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(qr, 82, lines.length * 30 + 118, 220, 220);
+  ctx.drawImage(qr, 82, lines.length * 30 + awalTeks + 10, 220, 220);
   ctx.fillText(
     "Tunjukkan saat ambil nasi sahur",
     192,
-    lines.length * 30 + 348,
+    lines.length * 30 + awalTeks + 240,
     360,
   );
   return canvas;
