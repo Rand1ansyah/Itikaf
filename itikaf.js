@@ -30,6 +30,30 @@ function pesanErrorSupabase(error) {
   return error.message || "Terjadi kesalahan Supabase.";
 }
 
+function pesanGagalPendaftaran(error, kodeReg) {
+  const pesan = pesanErrorSupabase(error);
+  if (/failed to fetch|network|load failed/i.test(pesan)) {
+    return `Koneksi terputus saat menyimpan. Status pendaftaran belum dapat dipastikan. Sebelum mencoba lagi, minta admin memeriksa kode ${kodeReg} di daftar jama'ah.`;
+  }
+  return `Gagal menyimpan pendaftaran: ${pesan}`;
+}
+
+async function simpanMasterJamaah(data) {
+  try {
+    const { error } = await db
+      .from("master_jamaah")
+      .upsert(data, { onConflict: "nik_atau_hp" });
+    if (error) throw error;
+    return true;
+  } catch (error) {
+    console.error("Gagal menyimpan master alumni:", error);
+    alert(
+      "Pendaftaran berhasil disimpan, tetapi data alumni belum tersimpan. Jangan mendaftar ulang; hubungi admin.",
+    );
+    return false;
+  }
+}
+
 // State Aplikasi
 let daftarAnggota = [];
 let dataPendaftaranRealtime = [];
@@ -826,20 +850,29 @@ document.getElementById("formItikaf").addEventListener("submit", async (e) => {
       "Mohon upload bukti pembayaran QRIS / Transfer terlebih dahulu.",
     );
   }
+  if (!db) {
+    return alert("Supabase tidak terhubung. Muat ulang halaman dan coba lagi.");
+  }
 
   const btnSubmit = document.getElementById("btnSubmitDaftar");
   btnSubmit.disabled = true;
   btnSubmit.textContent = "Menyimpan pendaftaran...";
 
+  let kodeReg = "";
+  let menyimpanPendaftaran = false;
+  let pendaftaranTersimpan = false;
+  let mengunggahBukti = false;
   try {
     let buktiUrl = "";
     if (fileInput.files.length > 0) {
       const file = fileInput.files[0];
       const fileName = `bukti_${Date.now()}_${file.name.replace(/\s+/g, "_")}`;
+      mengunggahBukti = true;
       const { error: uploadErr } = await db.storage
         .from("bukti_itikaf")
         .upload(fileName, file);
       if (uploadErr) throw uploadErr;
+      mengunggahBukti = false;
 
       const { data: pubData } = db.storage
         .from("bukti_itikaf")
@@ -847,7 +880,7 @@ document.getElementById("formItikaf").addEventListener("submit", async (e) => {
       buktiUrl = pubData.publicUrl;
     }
 
-    const kodeReg = "ALF-" + Math.floor(100000 + Math.random() * 900000);
+    kodeReg = "ALF-" + Math.floor(100000 + Math.random() * 900000);
     const namaPj = document.getElementById("namaPj").value.trim();
     const noWaPj = document.getElementById("noWaPj").value.trim();
     const jkPj = document.getElementById("jkPj").value;
@@ -880,24 +913,36 @@ document.getElementById("formItikaf").addEventListener("submit", async (e) => {
       bukti_bayar_url: buktiUrl,
     };
 
+    menyimpanPendaftaran = true;
     const { error: insertErr } = await db
       .from("pendaftaran_itikaf")
       .insert([payload]);
     if (insertErr) throw insertErr;
+    menyimpanPendaftaran = false;
+    pendaftaranTersimpan = true;
 
-    // Simpan ke master_jamaah agar tahun depan otomatis terisi
-    await db.from("master_jamaah").upsert({
+    terakhirRegistrasi = payload;
+    tampilkanKartuBarcode(payload);
+
+    await simpanMasterJamaah({
       nik_atau_hp: noWaPj,
       nama_lengkap: namaPj,
       no_wa: noWaPj,
       jenis_kelamin: jkPj,
       alamat,
     });
-
-    terakhirRegistrasi = payload;
-    tampilkanKartuBarcode(payload);
   } catch (err) {
-    alert("Terjadi kesalahan: " + err.message);
+    console.error("Gagal memproses pendaftaran:", err);
+    alert(
+      pendaftaranTersimpan
+        ? `Pendaftaran dengan kode ${kodeReg} sudah tersimpan, tetapi proses berikutnya gagal. Jangan mendaftar ulang; hubungi admin untuk mendapatkan barcode.`
+        : menyimpanPendaftaran
+          ? pesanGagalPendaftaran(err, kodeReg)
+          : mengunggahBukti
+            ? "Gagal mengunggah bukti pembayaran; pendaftaran belum dikirim. Periksa koneksi dan coba lagi. Detail: " +
+              pesanErrorSupabase(err)
+            : "Gagal memproses pendaftaran: " + pesanErrorSupabase(err),
+    );
   } finally {
     btnSubmit.disabled = false;
     btnSubmit.textContent = "✨ Daftar I'tikaf & Buat Barcode Tiket Nasi";
@@ -2148,42 +2193,38 @@ async function simpanDariAdmin() {
       "Isi malam dengan format Malam 21 sampai Malam 30, dipisahkan koma.",
     );
   }
+  if (!db) {
+    return alert("Supabase tidak terhubung. Muat ulang halaman dan coba lagi.");
+  }
 
-  await db.from("master_jamaah").upsert({
-    nik_atau_hp: noWa,
-    nama_lengkap: nama,
-    no_wa: noWa,
-    jenis_kelamin: jk,
-    alamat,
-  });
+  const tombol = document.getElementById("btnSimpanAdmin");
+  if (tombol.disabled) return;
+  tombol.disabled = true;
+  try {
+    const { error } = await db.from("pendaftaran_itikaf").insert([
+      {
+        kode_registrasi: kodeReg,
+        nama_pj: nama,
+        no_wa_pj: noWa,
+        alamat,
+        wilayah_pendaftaran: wilayah,
+        malam_ke: malamArr,
+        peserta: [
+          {
+            id_tiket: `${kodeReg}-P1`,
+            nama,
+            jk,
+            kategori,
+            sudah_ambil_nasi: false,
+          },
+        ],
+        metode_bayar: metode,
+        nominal_infak: nominal,
+        infak_tambahan: shadaqah,
+      },
+    ]);
 
-  const { error } = await db.from("pendaftaran_itikaf").insert([
-    {
-      kode_registrasi: kodeReg,
-      nama_pj: nama,
-      no_wa_pj: noWa,
-      alamat,
-      wilayah_pendaftaran: wilayah,
-      malam_ke: malamArr,
-      peserta: [
-        {
-          id_tiket: `${kodeReg}-P1`,
-          nama,
-          jk,
-          kategori,
-          sudah_ambil_nasi: false,
-        },
-      ],
-      metode_bayar: metode,
-      nominal_infak: nominal,
-      infak_tambahan: shadaqah,
-    },
-  ]);
-
-  if (error) {
-    alert("Gagal menyimpan: " + error.message);
-  } else {
-    alert("Data berhasil disimpan ke daftar hadir & master tahun berikutnya!");
+    if (error) throw error;
     [
       "admNama",
       "admKategori",
@@ -2194,6 +2235,23 @@ async function simpanDariAdmin() {
       document.getElementById(id).value = "";
     });
     muatDataPendaftaran();
+    const masterTersimpan = await simpanMasterJamaah({
+      nik_atau_hp: noWa,
+      nama_lengkap: nama,
+      no_wa: noWa,
+      jenis_kelamin: jk,
+      alamat,
+    });
+    if (masterTersimpan) {
+      alert(
+        "Data berhasil disimpan ke daftar hadir & master tahun berikutnya!",
+      );
+    }
+  } catch (error) {
+    console.error("Gagal menyimpan pendaftaran admin:", error);
+    alert(pesanGagalPendaftaran(error, kodeReg));
+  } finally {
+    tombol.disabled = false;
   }
 }
 
