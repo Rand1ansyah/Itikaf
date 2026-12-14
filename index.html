@@ -11,7 +11,7 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="itikaf.css?v=rekap-lebar-1" />
+    <link rel="stylesheet" href="itikaf.css?v=kupon-konsumsi-1" />
     <!-- Library Supabase, QRCode, SheetJS, dan PDF -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -149,6 +149,24 @@
                 />
               </div>
             </div>
+            <div class="form-group">
+              <label for="wilayahJamaah"
+                >Area Domisili Peserta / Rombongan *</label
+              >
+              <select id="wilayahJamaah" required>
+                <option value="">Pilih Area Domisili</option>
+                <option value="Cluster Anggrek 3">Cluster Anggrek 3</option>
+                <option value="Cluster Anggrek 2">Cluster Anggrek 2</option>
+                <option value="Cluster New Anggrek 3">
+                  Cluster New Anggrek 3
+                </option>
+                <option value="Luar Anggrek 2 dan 3">Jama'ah</option>
+              </select>
+              <small class="hint"
+                >Area Domisili PJ berlaku untuk seluruh peserta dalam
+                pendaftaran ini.</small
+              >
+            </div>
           </div>
 
           <!-- 2. Pilihan Malam I'tikaf -->
@@ -229,6 +247,16 @@
               </label>
             </div>
 
+            <div class="form-group">
+              <label for="kategoriPj">Kategori PJ jika ikut i'tikaf *</label>
+              <select id="kategoriPj">
+                <option value="">Pilih kategori PJ</option>
+                <option value="Dewasa">Dewasa</option>
+                <option value="Remaja">Remaja</option>
+                <option value="Anak-anak">Anak-anak</option>
+              </select>
+            </div>
+
             <div class="add-peserta-bar">
               <input
                 type="text"
@@ -239,6 +267,12 @@
                 <option value="Laki-laki">Ikhwan (L)</option>
                 <option value="Perempuan">Akhwat (P)</option>
               </select>
+              <select id="inputKategoriAnggota" aria-label="Kategori peserta">
+                <option value="">Pilih kategori</option>
+                <option value="Dewasa">Dewasa</option>
+                <option value="Remaja">Remaja</option>
+                <option value="Anak-anak">Anak-anak</option>
+              </select>
               <button
                 type="button"
                 class="btn-gold"
@@ -247,6 +281,13 @@
                 + Tambah Nama
               </button>
             </div>
+
+            <p class="sub-info">
+              Jika mendaftar sendiri, centang
+              <strong>PJ ikut menginap/i'tikaf</strong>
+              dan pilih kategori PJ. Nama PJ otomatis masuk daftar peserta,
+              sehingga tidak perlu ditambahkan kembali.
+            </p>
 
             <div id="listPesertaContainer" class="peserta-list">
               <!-- Item peserta dirender oleh JS -->
@@ -502,16 +543,14 @@
           <p>
             Masukkan PIN Admin Masjid Al-Falah GDC untuk mengelola data jama'ah.
           </p>
-          <div class="input-with-btn">
+          <form id="formLoginAdmin" class="input-with-btn">
             <input
               type="password"
               id="inputPinAdmin"
               placeholder="Masukkan PIN Admin"
             />
-            <button type="button" class="btn-gold" onclick="loginAdmin()">
-              Masuk
-            </button>
-          </div>
+            <button type="submit" class="btn-gold">Masuk</button>
+          </form>
         </div>
 
         <!-- Dashboard Admin -->
@@ -627,15 +666,87 @@
 
             <div class="glass-card admin-recap-card">
               <h3>📊 Rekap & Download Data</h3>
-              <div class="stats-row">
-                <div class="stat-pill">
-                  <span id="statTotalRombongan">0</span>
-                  <small>Pendaftar/PJ</small>
+              <div class="rekap-body">
+                <div class="rekap-stats-grid rekap-total-grid">
+                  <div class="stat-pill">
+                    <span id="statTotalRombongan">0</span>
+                    <small>Pendaftar/PJ</small>
+                  </div>
+                  <div class="stat-pill">
+                    <span id="statTotalPeserta">0</span>
+                    <small>Total Jama'ah</small>
+                  </div>
                 </div>
-                <div class="stat-pill">
-                  <span id="statTotalPeserta">0</span>
-                  <small>Total Jama'ah</small>
+                <h4>Kelompok peserta</h4>
+                <p class="sub-info">
+                  Persentase dihitung dari seluruh peserta.
+                </p>
+                <div class="rekap-stats-grid">
+                  <div class="stat-pill">
+                    <span id="statDewasa">0 (0%)</span><small>Dewasa</small>
+                  </div>
+                  <div class="stat-pill">
+                    <span id="statRemaja">0 (0%)</span><small>Remaja</small>
+                  </div>
+                  <div class="stat-pill">
+                    <span id="statAnak">0 (0%)</span><small>Anak-anak</small>
+                  </div>
                 </div>
+                <h4>Area Domisili Peserta (sesuai wilayah PJ)</h4>
+                <div class="rekap-stats-grid">
+                  <div class="stat-pill">
+                    <span id="statAnggrek3">0</span
+                    ><small>Cluster Anggrek 3</small>
+                  </div>
+                  <div class="stat-pill">
+                    <span id="statAnggrek2">0</span
+                    ><small>Cluster Anggrek 2</small>
+                  </div>
+                  <div class="stat-pill">
+                    <span id="statNewAnggrek3">0</span
+                    ><small>Cluster New Anggrek 3</small>
+                  </div>
+                  <div class="stat-pill">
+                    <span id="statLuar">0</span><small>Jama'ah</small>
+                  </div>
+                </div>
+                <h4>Rekap nominal tercatat</h4>
+                <div class="rekap-stats-grid">
+                  <div class="stat-pill">
+                    <span id="statUangPendaftaran">Rp0</span
+                    ><small>Pendaftaran I'tikaf</small>
+                  </div>
+                  <div class="stat-pill">
+                    <span id="statUangShadaqah">Rp0</span
+                    ><small>Shadaqah sahur</small>
+                  </div>
+                  <div class="stat-pill">
+                    <span id="statUangTotal">Rp0</span
+                    ><small>Total keseluruhan</small>
+                  </div>
+                </div>
+                <h4>Pemasukan berdasarkan metode</h4>
+                <div class="rekap-stats-grid">
+                  <div class="stat-pill">
+                    <span id="statUangTunai">Rp0</span
+                    ><small>Pemasukan Tunai</small>
+                  </div>
+                  <div class="stat-pill">
+                    <span id="statUangQris">Rp0</span
+                    ><small>Pemasukan QRIS</small>
+                  </div>
+                  <div class="stat-pill">
+                    <span id="statUangTransfer">Rp0</span
+                    ><small>Pemasukan Transfer</small>
+                  </div>
+                </div>
+                <p id="statUangPeriksa" class="sub-info" role="status"></p>
+                <p class="sub-info">
+                  Pendaftaran I'tikaf tidak termasuk shadaqah; total per metode
+                  mencakup shadaqah. Nominal berdasarkan isian, belum tentu
+                  telah diterima. Data dengan nominal yang perlu diperiksa tidak
+                  termasuk dalam total.
+                </p>
               </div>
               <button
                 type="button"
@@ -697,14 +808,14 @@
           </div>
 
           <!-- Baris 2: Input Manual Admin + Database Alumni Tahun Sebelumnya -->
-          <div class="glass-card">
+          <div class="glass-card admin-entry-card">
             <h3>
               ✍️ Input Data Jama'ah oleh Admin (Tersimpan Otomatis untuk Tahun
               Berikutnya)
             </h3>
-            <div class="grid-3">
+            <div class="admin-entry-grid">
               <div class="form-group">
-                <label>No. WA / ID Jama'ah *</label>
+                <label for="admWa">No. WA / ID Jama'ah *</label>
                 <div class="input-with-btn">
                   <input type="tel" id="admWa" placeholder="08..." />
                   <button
@@ -717,24 +828,43 @@
                 </div>
               </div>
               <div class="form-group">
-                <label>Nama Lengkap Jama'ah *</label>
+                <label for="admNama">Nama Lengkap Jama'ah *</label>
                 <input type="text" id="admNama" placeholder="Nama lengkap" />
               </div>
               <div class="form-group">
-                <label>Jenis Kelamin</label>
+                <label for="admJk">Jenis Kelamin</label>
                 <select id="admJk">
                   <option value="Laki-laki">Laki-laki</option>
                   <option value="Perempuan">Perempuan</option>
                 </select>
               </div>
-            </div>
-            <div class="grid-3">
               <div class="form-group">
-                <label>Alamat / Cluster</label>
+                <label for="admAlamat">Alamat / Cluster</label>
                 <input type="text" id="admAlamat" placeholder="Alamat" />
               </div>
               <div class="form-group">
-                <label>Malam I'tikaf (pisahkan koma)</label>
+                <label for="admWilayah">Area Domisili Peserta *</label>
+                <select id="admWilayah">
+                  <option value="">Pilih Area Domisili</option>
+                  <option value="Cluster Anggrek 3">Cluster Anggrek 3</option>
+                  <option value="Cluster Anggrek 2">Cluster Anggrek 2</option>
+                  <option value="Cluster New Anggrek 3">
+                    Cluster New Anggrek 3
+                  </option>
+                  <option value="Luar Anggrek 2 dan 3">Jama'ah</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="admKategori">Kategori peserta *</label>
+                <select id="admKategori">
+                  <option value="">Pilih kategori</option>
+                  <option value="Dewasa">Dewasa</option>
+                  <option value="Remaja">Remaja</option>
+                  <option value="Anak-anak">Anak-anak</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="admMalam">Malam I'tikaf (pisahkan koma)</label>
                 <input
                   type="text"
                   id="admMalam"
@@ -742,7 +872,7 @@
                 />
               </div>
               <div class="form-group">
-                <label>Metode & Nominal</label>
+                <label for="admMetode">Metode & Nominal</label>
                 <div class="input-with-btn">
                   <select id="admMetode">
                     <option value="Tunai">Tunai</option>
@@ -754,8 +884,24 @@
                     id="admNominal"
                     placeholder="Rp"
                     inputmode="numeric"
+                    aria-label="Nominal pembayaran (Rp)"
                   />
                 </div>
+              </div>
+              <div class="form-group">
+                <label for="admShadaqah"
+                  >Shadaqah Sahur Untuk Sahabat Muslim</label
+                >
+                <input
+                  type="text"
+                  id="admShadaqah"
+                  inputmode="numeric"
+                  placeholder="0"
+                  aria-describedby="admShadaqahHint"
+                />
+                <small id="admShadaqahHint" class="admin-entry-hint"
+                  >Termasuk dalam nominal pembayaran.</small
+                >
               </div>
             </div>
             <button type="button" class="btn-gold" onclick="simpanDariAdmin()">
@@ -899,6 +1045,64 @@
               </table>
             </div>
           </div>
+          <dialog
+            id="editRekapModal"
+            class="rekap-edit-modal"
+            aria-labelledby="editRekapTitle"
+          >
+            <form id="formEditRekap">
+              <h3 id="editRekapTitle">Perbaiki Data Rekap</h3>
+              <p class="sub-info">
+                Wilayah berlaku untuk seluruh peserta. Kosongkan kategori atau
+                wilayah jika belum diketahui.
+              </p>
+              <div class="form-group">
+                <label for="editWilayah">Wilayah rombongan</label>
+                <select id="editWilayah">
+                  <option value="">Belum diketahui</option>
+                  <option value="Cluster Anggrek 3">Cluster Anggrek 3</option>
+                  <option value="Cluster Anggrek 2">Cluster Anggrek 2</option>
+                  <option value="Cluster New Anggrek 3">
+                    Cluster New Anggrek 3
+                  </option>
+                  <option value="Luar Anggrek 2 dan 3">Jama'ah</option>
+                </select>
+              </div>
+              <div id="editKategoriPeserta"></div>
+              <div class="grid-2">
+                <div class="form-group">
+                  <label for="editNominal">Pembayaran tercatat (Rp)</label>
+                  <input id="editNominal" type="text" inputmode="numeric" />
+                </div>
+                <div class="form-group">
+                  <label for="editShadaqah">Shadaqah tercatat (Rp)</label>
+                  <input id="editShadaqah" type="text" inputmode="numeric" />
+                </div>
+              </div>
+              <p class="sub-info">
+                Shadaqah termasuk dalam pembayaran. Nominal yang tidak sesuai
+                tetap ditandai untuk diperiksa.
+              </p>
+              <p
+                id="statusEditRekap"
+                class="sub-info"
+                role="status"
+                aria-live="polite"
+              ></p>
+              <div class="rekap-edit-actions">
+                <button type="submit" id="simpanEditRekap" class="btn-gold">
+                  Simpan Perubahan
+                </button>
+                <button
+                  type="button"
+                  id="batalEditRekap"
+                  class="btn-secondary-sm"
+                >
+                  Batal
+                </button>
+              </div>
+            </form>
+          </dialog>
         </div>
       </section>
     </main>
@@ -926,6 +1130,6 @@
     <!-- Area Khusus Cetak Thermal Bluetooth 58mm -->
     <div id="printArea" class="print-only"></div>
 
-    <script src="itikaf.js?v=rekap-pdf-kontak-1"></script>
+    <script src="itikaf.js?v=admin-login-enter-1"></script>
   </body>
 </html>

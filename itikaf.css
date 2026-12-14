@@ -466,7 +466,7 @@ select:focus {
 
 .add-peserta-bar {
   display: grid;
-  grid-template-columns: 1fr 140px auto;
+  grid-template-columns: minmax(0, 1fr) 140px 150px auto;
   gap: 10px;
   margin-bottom: 14px;
 }
@@ -735,6 +735,18 @@ select:focus {
   font-size: 0.7rem;
 }
 
+.barcode-card .ticket-title {
+  margin: 4px 0 8px;
+  color: #059669;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.barcode-card .ticket-category {
+  color: #475569;
+  font-size: 0.78rem;
+}
+
 .btn-download-ticket {
   margin-top: 12px;
 }
@@ -777,10 +789,45 @@ select:focus {
   min-width: 0;
 }
 
-.stats-row {
-  display: flex;
-  gap: 12px;
-  margin: 12px 0;
+.admin-top-grid > .admin-recap-card {
+  flex-basis: 100%;
+}
+
+.admin-entry-card h3 {
+  margin-bottom: 18px;
+}
+
+.admin-entry-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px 16px;
+  margin-bottom: 18px;
+}
+
+.admin-entry-grid .form-group {
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.admin-entry-grid .input-with-btn > input,
+.admin-entry-grid .input-with-btn > select {
+  min-width: 0;
+}
+
+.admin-entry-grid .btn-secondary-sm {
+  flex-shrink: 0;
+}
+
+.admin-entry-hint {
+  display: block;
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+
+.rekap-body {
+  margin: 16px 0;
 }
 
 .stat-pill {
@@ -796,6 +843,65 @@ select:focus {
   font-size: 1.4rem;
   font-weight: 700;
   color: var(--gold);
+}
+
+.admin-recap-card h4 {
+  margin: 18px 0 8px;
+  color: var(--gold);
+}
+
+.rekap-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.rekap-total-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.rekap-stats-grid .stat-pill {
+  min-width: 0;
+  padding: 14px 10px;
+  border: 1px solid rgba(245, 196, 81, 0.1);
+  overflow-wrap: anywhere;
+}
+
+.rekap-stats-grid .stat-pill span {
+  font-size: 1.2rem;
+}
+
+.rekap-stats-grid .stat-pill small {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.4;
+}
+
+.rekap-edit-modal {
+  width: min(94vw, 650px);
+  max-height: 90vh;
+  overflow: auto;
+  margin: auto;
+  padding: 24px;
+  border: 1px solid var(--border-gold);
+  border-radius: 16px;
+  background: var(--bg-card-solid);
+  color: var(--text-main);
+}
+
+.rekap-edit-modal::backdrop {
+  background: rgba(2, 6, 23, 0.82);
+}
+
+.rekap-edit-modal h3 {
+  margin-bottom: 12px;
+}
+
+.rekap-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .notif-alert {
@@ -1100,7 +1206,21 @@ select:focus {
   }
 }
 
+@media (max-width: 900px) {
+  .admin-entry-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 640px) {
+  .admin-entry-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-entry-card > .btn-gold {
+    width: 100%;
+  }
+
   .add-peserta-bar {
     grid-template-columns: 1fr;
   }
@@ -1122,12 +1242,6 @@ select:focus {
   .admin-recap-card h3 {
     font-size: 1rem;
     line-height: 1.35;
-  }
-
-  .admin-recap-card .stats-row {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
   }
 
   .admin-recap-card .stat-pill {
