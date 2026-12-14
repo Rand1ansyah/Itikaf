@@ -37,6 +37,7 @@ let hargaPerOrang = 0;
 let terakhirRegistrasi = null;
 let jumlahNotifBaru = 0;
 let streamKameraScan = null;
+let permintaanKameraScan = 0;
 let frameScanKamera = null;
 let waktuFrameScanTerakhir = 0;
 let canvasScanKamera = null;
@@ -109,6 +110,15 @@ document.addEventListener("DOMContentLoaded", () => {
   document
     .getElementById("btnStopScanKamera")
     .addEventListener("click", () => hentikanScanKamera());
+  document.getElementById("metodeScan").addEventListener("change", (event) => {
+    const bluetooth = event.target.value === "bluetooth";
+    document.getElementById("kontrolScanKamera").hidden = bluetooth;
+    document.getElementById("panduanScannerBluetooth").hidden = !bluetooth;
+    if (bluetooth) {
+      hentikanScanKamera();
+      document.getElementById("inputScanKode").focus();
+    }
+  });
   document.getElementById("kameraScanSelect").addEventListener("change", () => {
     if (streamKameraScan) void mulaiScanKamera();
   });
@@ -1334,6 +1344,7 @@ async function mulaiScanKamera() {
   }
 
   hentikanScanKamera("");
+  const permintaan = permintaanKameraScan;
   status.textContent = "Meminta izin kamera...";
 
   const video = document.getElementById("previewKameraScan");
@@ -1342,7 +1353,7 @@ async function mulaiScanKamera() {
 
   tombolMulai.disabled = true;
   try {
-    streamKameraScan = await navigator.mediaDevices.getUserMedia({
+    const stream = await navigator.mediaDevices.getUserMedia({
       video: {
         facingMode: {
           ideal: document.getElementById("kameraScanSelect").value,
@@ -1351,16 +1362,23 @@ async function mulaiScanKamera() {
       audio: false,
     });
 
+    if (permintaan !== permintaanKameraScan) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    streamKameraScan = stream;
     video.srcObject = streamKameraScan;
     video.hidden = false;
     tombolMulai.hidden = true;
     tombolStop.hidden = false;
     await video.play();
 
+    if (permintaan !== permintaanKameraScan) return;
     status.textContent = "Kamera aktif. Arahkan QR tiket ke kamera.";
     waktuFrameScanTerakhir = 0;
     frameScanKamera = requestAnimationFrame(prosesFrameScanKamera);
   } catch (error) {
+    if (permintaan !== permintaanKameraScan) return;
     console.error("Gagal memulai pemindaian kamera:", error);
     hentikanScanKamera("");
     status.textContent =
@@ -1416,6 +1434,7 @@ function prosesFrameScanKamera(waktuFrame) {
 }
 
 function hentikanScanKamera(pesanStatus = "Pemindaian kamera dihentikan.") {
+  permintaanKameraScan++;
   if (frameScanKamera !== null) {
     cancelAnimationFrame(frameScanKamera);
     frameScanKamera = null;

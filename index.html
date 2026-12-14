@@ -656,6 +656,15 @@
           <!-- Baris 3: Scan Barcode / Verifikasi Pengambilan Nasi -->
           <div class="glass-card">
             <h3>🍱 Verifikasi Barcode Pengambilan Nasi Sahur</h3>
+            <div class="form-group">
+              <label for="metodeScan">Pilih alat scan</label>
+              <select id="metodeScan">
+                <option value="kamera">Kamera HP</option>
+                <option value="bluetooth">
+                  Scanner Bluetooth (mode keyboard)
+                </option>
+              </select>
+            </div>
             <div class="input-with-btn">
               <input
                 type="text"
@@ -670,41 +679,46 @@
                 Cek & Tandai Ambil Nasi
               </button>
             </div>
-            <p class="scan-method-hint">
-              Scanner Bluetooth bisa langsung membaca kode ke kolom di atas.
-              Untuk kamera HP, pilih kamera depan atau belakang lalu mulai scan.
+            <p id="panduanScannerBluetooth" class="scan-method-hint" hidden>
+              Pasangkan scanner dalam mode keyboard (HID) melalui pengaturan
+              Bluetooth HP atau komputer. Browser tidak dapat memilih perangkat
+              keyboard. Fokuskan kolom kode di atas, lalu scan tiket. Atur
+              scanner agar mengirim Enter setelah scan untuk verifikasi
+              otomatis; jika tidak, tekan tombol Cek &amp; Tandai Ambil Nasi.
             </p>
-            <div class="scan-camera-controls">
-              <select
-                id="kameraScanSelect"
-                aria-label="Pilih kamera untuk scan"
-              >
-                <option value="environment">Kamera belakang</option>
-                <option value="user">Kamera depan</option>
-              </select>
-              <button type="button" id="btnMulaiScanKamera" class="btn-gold">
-                📷 Mulai Scan Kamera
-              </button>
-              <button
-                type="button"
-                id="btnStopScanKamera"
-                class="btn-secondary-sm"
+            <div id="kontrolScanKamera">
+              <div class="scan-camera-controls">
+                <select
+                  id="kameraScanSelect"
+                  aria-label="Pilih kamera untuk scan"
+                >
+                  <option value="environment">Kamera belakang</option>
+                  <option value="user">Kamera depan</option>
+                </select>
+                <button type="button" id="btnMulaiScanKamera" class="btn-gold">
+                  📷 Mulai Scan Kamera
+                </button>
+                <button
+                  type="button"
+                  id="btnStopScanKamera"
+                  class="btn-secondary-sm"
+                  hidden
+                >
+                  Hentikan Kamera
+                </button>
+              </div>
+              <p id="statusScanKamera" class="sub-info" aria-live="polite">
+                Kamera belum aktif.
+              </p>
+              <video
+                id="previewKameraScan"
+                class="camera-scan-preview"
+                autoplay
+                muted
+                playsinline
                 hidden
-              >
-                Hentikan Kamera
-              </button>
+              ></video>
             </div>
-            <p id="statusScanKamera" class="sub-info" aria-live="polite">
-              Kamera belum aktif.
-            </p>
-            <video
-              id="previewKameraScan"
-              class="camera-scan-preview"
-              autoplay
-              muted
-              playsinline
-              hidden
-            ></video>
             <div id="hasilScanNasi" class="scan-result-box hidden"></div>
             <dialog
               id="modalHasilScan"

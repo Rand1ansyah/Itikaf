@@ -903,6 +903,10 @@ select:focus {
   object-fit: cover;
 }
 
+.camera-scan-preview[hidden] {
+  display: none;
+}
+
 .alert-closed {
   background: rgba(239, 68, 68, 0.18);
   border: 1px solid var(--danger);
