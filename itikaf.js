@@ -6,6 +6,7 @@ const SUPABASE_ANON_KEY =
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh0aHFiYmRnaGdudHZseXBtc2xoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwMTg0NzksImV4cCI6MjExMTU5NDQ3OX0.oF9LXnGh2wNKtG795GSKoKyDCQtzalembr2_BAWvUNQ";
 const WA_ADMIN_ALFALAH = "628567994100"; // 08567994100
 const PIN_ADMIN = "1447";
+const LOGO_STRUK = "1797254211174.png";
 
 let db = null;
 
@@ -769,7 +770,7 @@ function tampilkanKartuBarcode(data, gulirKeTiket = true) {
     const struk = document.createElement("div");
     struk.className = "thermal-ticket";
     struk.innerHTML = `
-      <img class="thermal-mosque-logo" src="${logoMasjid}" alt="Logo Masjid Al-Falah" />
+      <img class="thermal-mosque-logo" src="${LOGO_STRUK}" alt="Logo Masjid Al-Falah" />
       <strong>MASJID AL-FALAH GDC</strong><br/>
       TIKET KONSUMSI I'TIKAF<br/>
       ------------------------<br/>
@@ -952,7 +953,7 @@ async function kirimGambarThermal(writer, canvas) {
 
 async function printThermalBluetooth() {
   if (!printerBluetooth) {
-    window.print();
+    await cetakMelaluiBrowser();
     return;
   }
   if (printerSedangMencetak) {
@@ -968,7 +969,8 @@ async function printThermalBluetooth() {
     if (!dataTiketCetak || !dataTiketCetak.data.peserta.length) {
       throw new Error("Tidak ada tiket untuk dicetak.");
     }
-    const logo = document.getElementById("masjidLogo");
+    const logo = document.querySelector("#printArea .thermal-mosque-logo");
+    if (!logo) throw new Error("Logo struk tidak tersedia.");
     await logo.decode();
     const { data, teksWaktuDaftar } = dataTiketCetak;
     const images = data.peserta.map((peserta, index) =>
@@ -1009,6 +1011,18 @@ async function printThermalBluetooth() {
       }
     }
     printerSedangMencetak = false;
+  }
+}
+
+async function cetakMelaluiBrowser() {
+  try {
+    const logo = document.querySelector("#printArea .thermal-mosque-logo");
+    if (!logo) throw new Error("Logo struk tidak tersedia.");
+    await logo.decode();
+    window.print();
+  } catch (err) {
+    console.error("Gagal menyiapkan cetak browser:", err);
+    alert("Gagal menyiapkan cetak browser: " + err.message);
   }
 }
 
