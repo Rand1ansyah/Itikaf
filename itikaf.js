@@ -780,6 +780,7 @@ function tampilkanKartuBarcode(data, gulirKeTiket = true) {
       Kode: ${p.id_tiket}<br/>
       Malam: ${data.malam_ke.join(", ")}<br/>
       <div id="qr-print-${idx}" style="display:flex; justify-content:center; margin:6px 0;"></div>
+      <strong>PERHATIAN<br/>KUPON SAHUR JANGAN<br/>SAMPAI HILANG</strong><br/>
       Tunjukkan saat ambil nasi sahur
     `;
     printArea.appendChild(struk);
@@ -1050,7 +1051,7 @@ function buatGambarTiketThermal(peserta, data, waktu, qr, logo) {
   }
   const batasLogo = 180;
   const awalTeks = batasLogo + 18;
-  canvas.height = lines.length * 30 + awalTeks + 272;
+  canvas.height = lines.length * 30 + awalTeks + 356;
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   const logoHeight = Math.min(
@@ -1068,10 +1069,20 @@ function buatGambarTiketThermal(peserta, data, waktu, qr, logo) {
   );
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(qr, 82, lines.length * 30 + awalTeks + 10, 220, 220);
+  ctx.font = "bold 22px sans-serif";
+  ["PERHATIAN", "KUPON SAHUR JANGAN", "SAMPAI HILANG"].forEach((line, index) =>
+    ctx.fillText(
+      line,
+      192,
+      lines.length * 30 + awalTeks + 240 + index * 28,
+      360,
+    ),
+  );
+  ctx.font = "22px sans-serif";
   ctx.fillText(
     "Tunjukkan saat ambil nasi sahur",
     192,
-    lines.length * 30 + awalTeks + 240,
+    lines.length * 30 + awalTeks + 324,
     360,
   );
   return canvas;
