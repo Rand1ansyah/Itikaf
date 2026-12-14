@@ -123,6 +123,12 @@ document.addEventListener("DOMContentLoaded", () => {
     if (streamKameraScan) void mulaiScanKamera();
   });
   document
+    .getElementById("formScanKode")
+    .addEventListener("submit", (event) => {
+      event.preventDefault();
+      void verifikasiTiketNasi();
+    });
+  document
     .getElementById("inputScanKode")
     .addEventListener("keydown", (event) => {
       if (event.key === "Enter") {

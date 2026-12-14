@@ -666,20 +666,17 @@
                 </option>
               </select>
             </div>
-            <div class="input-with-btn">
+            <form id="formScanKode" class="input-with-btn">
               <input
                 type="text"
                 id="inputScanKode"
+                enterkeyhint="go"
                 placeholder="Fokuskan kolom ini, lalu scan dengan alat Bluetooth atau ketik kode tiket"
               />
-              <button
-                type="button"
-                class="btn-gold"
-                onclick="verifikasiTiketNasi()"
-              >
+              <button type="submit" class="btn-gold">
                 Cek & Tandai Ambil Nasi
               </button>
-            </div>
+            </form>
             <p id="panduanScannerBluetooth" class="scan-method-hint" hidden>
               Pasangkan scanner dalam mode keyboard (HID) melalui pengaturan
               Bluetooth HP atau komputer. Browser tidak dapat memilih perangkat
@@ -815,6 +812,6 @@
     <!-- Area Khusus Cetak Thermal Bluetooth 58mm -->
     <div id="printArea" class="print-only"></div>
 
-    <script src="itikaf.js"></script>
+    <script src="itikaf.js?v=scan-submit-1"></script>
   </body>
 </html>
