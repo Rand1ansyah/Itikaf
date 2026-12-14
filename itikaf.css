@@ -260,6 +260,54 @@ body {
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
 
+#formItikaf {
+  position: relative;
+}
+
+#formItikaf::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 2px;
+  background: linear-gradient(
+    120deg,
+    #ff5277,
+    #f5c451,
+    #41e8b3,
+    #51a9ff,
+    #bf72ff,
+    #ff5277
+  );
+  background-size: 300% 300%;
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: registration-border-rgb 8s linear infinite;
+}
+
+@keyframes registration-border-rgb {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #formItikaf::before {
+    animation: none;
+  }
+}
+
 .card-header {
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   padding-bottom: 14px;
@@ -336,6 +384,30 @@ input:focus,
 select:focus {
   outline: none;
   border-color: var(--gold);
+}
+
+.form-group input.payment-match {
+  border-color: #34d399;
+  background: rgba(6, 78, 59, 0.5);
+}
+
+.form-group input.payment-mismatch {
+  border-color: #fb7185;
+  background: rgba(127, 29, 29, 0.4);
+}
+
+.payment-status {
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.payment-status-match {
+  color: #6ee7b7;
+}
+
+.payment-status-mismatch {
+  color: #fda4af;
 }
 
 .hint {

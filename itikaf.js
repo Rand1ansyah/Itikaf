@@ -35,6 +35,7 @@ let daftarAnggota = [];
 let dataPendaftaranRealtime = [];
 let batasWaktuAktif = null;
 let hargaPerOrang = 0;
+let hargaInfakTersedia = false;
 let terakhirRegistrasi = null;
 let jumlahNotifBaru = 0;
 let streamKameraScan = null;
@@ -73,15 +74,26 @@ document.addEventListener("DOMContentLoaded", () => {
   // Sinkronkan nama PJ ke list peserta jika dicentang
   document.getElementById("namaPj").addEventListener("input", syncPjKePeserta);
   document.getElementById("jkPj").addEventListener("change", syncPjKePeserta);
-  ["nominalInfak", "setHargaPerOrang", "admNominal"].forEach((id) => {
-    const input = document.getElementById(id);
-    input.addEventListener("focus", () => {
-      if (input.value === "0") input.value = "";
-    });
-    input.addEventListener("input", () => {
-      formatInputRupiah(input);
-    });
-  });
+  document
+    .getElementById("malamCheckboxes")
+    .addEventListener("change", updateRingkasanPembayaran);
+  ["nominalInfak", "infakTambahan", "setHargaPerOrang", "admNominal"].forEach(
+    (id) => {
+      const input = document.getElementById(id);
+      input.addEventListener("focus", () => {
+        if (input.value === "0") {
+          input.value = "";
+          if (id === "nominalInfak" || id === "infakTambahan")
+            updateRingkasanPembayaran();
+        }
+      });
+      input.addEventListener("input", () => {
+        formatInputRupiah(input);
+        if (id === "nominalInfak" || id === "infakTambahan")
+          updateRingkasanPembayaran();
+      });
+    },
+  );
   const qrisModal = document.getElementById("qrisModal");
   document
     .getElementById("qrisPreviewButton")
@@ -135,6 +147,13 @@ document.addEventListener("DOMContentLoaded", () => {
       event.preventDefault();
       void resetDataJamaah();
     });
+  document.getElementById("tbodyJamaah").addEventListener("click", (event) => {
+    const tombol = event.target.closest("[data-verifikasi-lama]");
+    if (!tombol) return;
+    const reg = dataPendaftaranRealtime[Number(tombol.dataset.regIndex)];
+    const peserta = reg?.peserta?.[Number(tombol.dataset.pesertaIndex)];
+    if (peserta) void verifikasiTiketLama(reg, peserta);
+  });
   document
     .getElementById("inputScanKode")
     .addEventListener("keydown", (event) => {
@@ -185,7 +204,7 @@ async function cariBarcodePendaftaran() {
     const { data, error } = await db
       .from("pendaftaran_itikaf")
       .select(
-        "kode_registrasi, tanggal_daftar, nama_pj, malam_ke, peserta, metode_bayar, nominal_infak",
+        "kode_registrasi, tanggal_daftar, nama_pj, malam_ke, peserta, metode_bayar, nominal_infak, infak_tambahan",
       )
       .eq("kode_registrasi", kode)
       .eq("no_wa_pj", noWa)
@@ -307,16 +326,79 @@ function setInputRupiah(input, nominal) {
   input.value = nilai > 0 ? nilai.toLocaleString("id-ID") : "";
 }
 
+function perbaruiHargaInfak(nilai) {
+  const harga = Number(nilai);
+  hargaInfakTersedia =
+    nilai !== null &&
+    nilai !== undefined &&
+    Number.isSafeInteger(harga) &&
+    harga >= 0;
+  hargaPerOrang = hargaInfakTersedia ? harga : 0;
+}
+
 function updateRingkasanPembayaran() {
   const jumlahPeserta = daftarAnggota.length;
+  const jumlahMalam = document.querySelectorAll(
+    "#malamCheckboxes input:checked",
+  ).length;
 
   document.getElementById("displayHargaPerOrang").textContent =
     formatRupiah(hargaPerOrang);
   document.getElementById("jumlahPesertaPembayaran").textContent =
     jumlahPeserta;
-  document.getElementById("displayTotalInfak").textContent = formatRupiah(
-    hargaPerOrang * jumlahPeserta,
+  document.getElementById("jumlahMalamPembayaran").textContent = jumlahMalam;
+  const infakPeserta = hargaPerOrang * jumlahPeserta * jumlahMalam;
+  const tambahan = parseNominalRupiah(
+    document.getElementById("infakTambahan").value,
   );
+  const total = infakPeserta + tambahan;
+  document.getElementById("displayInfakPeserta").textContent =
+    Number.isSafeInteger(infakPeserta)
+      ? formatRupiah(infakPeserta)
+      : "Tidak tersedia";
+  document.getElementById("displayInfakTambahan").textContent =
+    Number.isSafeInteger(tambahan) ? formatRupiah(tambahan) : "Tidak tersedia";
+  document.getElementById("displayTotalInfak").textContent =
+    Number.isSafeInteger(total) ? formatRupiah(total) : "Tidak tersedia";
+
+  const input = document.getElementById("nominalInfak");
+  const status = document.getElementById("statusNominalInfak");
+  input.classList.remove("payment-match", "payment-mismatch");
+  input.removeAttribute("aria-invalid");
+  status.className = "payment-status";
+
+  if (!hargaInfakTersedia || !Number.isSafeInteger(total)) {
+    status.textContent =
+      "Tarif atau jumlah infak tidak valid; nominal belum dapat dibandingkan.";
+  } else if (!input.value.trim()) {
+    status.textContent =
+      "Masukkan nominal pembayaran untuk membandingkannya dengan total pembayaran.";
+  } else if (!jumlahPeserta || !jumlahMalam) {
+    status.textContent =
+      "Pilih malam dan tambahkan peserta untuk membandingkan nominal.";
+  } else {
+    const nominal = parseNominalRupiah(input.value);
+    if (!Number.isSafeInteger(nominal)) {
+      input.classList.add("payment-mismatch");
+      input.setAttribute("aria-invalid", "true");
+      status.classList.add("payment-status-mismatch");
+      status.textContent = "Nominal terlalu besar untuk dibandingkan.";
+    } else if (nominal === total) {
+      input.classList.add("payment-match");
+      status.classList.add("payment-status-match");
+      status.textContent =
+        "Nominal sesuai dengan total pembayaran. Pembayaran tetap perlu dikonfirmasi.";
+    } else {
+      input.classList.add("payment-mismatch");
+      input.setAttribute("aria-invalid", "true");
+      status.classList.add("payment-status-mismatch");
+      const selisih = formatRupiah(Math.abs(total - nominal));
+      status.textContent =
+        nominal < total
+          ? `Nominal kurang ${selisih} dari total pembayaran.`
+          : `Nominal lebih ${selisih} dari total pembayaran.`;
+    }
+  }
 }
 
 // =========================================================
@@ -364,7 +446,9 @@ async function muatPengaturanBatasWaktu() {
       "Gagal memuat jadwal";
     return;
   }
-  hargaPerOrang = Math.max(0, Number(data?.harga_per_orang) || 0);
+  perbaruiHargaInfak(data?.harga_per_orang);
+  document.getElementById("tanggalMalam21").value =
+    data?.tanggal_malam_21 || "";
   setInputRupiah(document.getElementById("setHargaPerOrang"), hargaPerOrang);
   updateRingkasanPembayaran();
 
@@ -506,10 +590,36 @@ async function simpanHargaPerOrang() {
     return;
   }
 
-  hargaPerOrang = harga;
+  perbaruiHargaInfak(harga);
   setInputRupiah(input, harga);
   updateRingkasanPembayaran();
   alert("Harga infak per orang berhasil diperbarui.");
+}
+
+async function simpanJadwalMalam() {
+  if (!db) return alert("Supabase belum terhubung.");
+  const tanggal = document.getElementById("tanggalMalam21").value;
+  if (!tanggal) return alert("Pilih tanggal mulai Malam 21.");
+  if (
+    !confirm(
+      `Jadikan ${tanggal} sebagai tanggal mulai Malam 21 pukul 18.00 WIB?`,
+    )
+  )
+    return;
+
+  const { data, error } = await db
+    .from("pengaturan_itikaf")
+    .update({ tanggal_malam_21: tanggal })
+    .eq("id", 1)
+    .select("id")
+    .maybeSingle();
+  if (error)
+    return alert("Gagal menyimpan jadwal malam: " + pesanErrorSupabase(error));
+  if (!data)
+    return alert(
+      "Pengaturan belum tersedia. Simpan batas waktu pendaftaran terlebih dahulu.",
+    );
+  alert("Jadwal malam berhasil disimpan.");
 }
 
 // =========================================================
@@ -634,6 +744,14 @@ document.getElementById("formItikaf").addEventListener("submit", async (e) => {
   if (daftarAnggota.length === 0) {
     return alert("Minimal harus ada 1 nama peserta I'tikaf.");
   }
+  const infakTambahan = parseNominalRupiah(
+    document.getElementById("infakTambahan").value,
+  );
+  if (!Number.isSafeInteger(infakTambahan)) {
+    return alert(
+      "Nominal Shadaqah Sahur Untuk Sahabat Muslim terlalu besar. Periksa kembali jumlahnya.",
+    );
+  }
 
   const metodeBayar = document.getElementById("metodeBayar").value;
   const fileInput = document.getElementById("fileBuktiBayar");
@@ -690,6 +808,7 @@ document.getElementById("formItikaf").addEventListener("submit", async (e) => {
       peserta: pesertaDenganTiket,
       metode_bayar: metodeBayar,
       nominal_infak: nominal,
+      infak_tambahan: infakTambahan,
       bukti_bayar_url: buktiUrl,
     };
 
@@ -813,6 +932,7 @@ function tampilkanKartuBarcode(data, gulirKeTiket = true) {
     `• Nama PJ: *${data.nama_pj}*%0A` +
     `• Malam: ${data.malam_ke.join(", ")}%0A` +
     `• Pembayaran: ${data.metode_bayar} (${formatRupiah(data.nominal_infak)})%0A` +
+    `• Shadaqah Sahur Untuk Sahabat Muslim: ${formatRupiah(data.infak_tambahan || 0)}%0A` +
     `• Peserta:%0A${daftarNamaTeks}%0A%0A` +
     `Mohon konfirmasinya. Jazakumullahu khairan.`;
 
@@ -1366,7 +1486,9 @@ function subscribeRealtimeSupabase() {
       { event: "*", schema: "public", table: "pengaturan_itikaf" },
       (payload) => {
         if (payload.new) {
-          hargaPerOrang = Math.max(0, Number(payload.new.harga_per_orang) || 0);
+          document.getElementById("tanggalMalam21").value =
+            payload.new.tanggal_malam_21 || "";
+          perbaruiHargaInfak(payload.new.harga_per_orang);
           setInputRupiah(
             document.getElementById("setHargaPerOrang"),
             hargaPerOrang,
@@ -1445,7 +1567,9 @@ function renderTabelAdmin() {
         `,
         )
         .join("");
-      const pesertaSudahAmbil = peserta.filter((p) => p.sudah_ambil_nasi);
+      const pesertaSudahAmbil = peserta.filter(
+        (p) => p.sudah_ambil_nasi || p.malam_ambil_nasi?.length,
+      );
       const listSudahAmbilHtml = pesertaSudahAmbil.length
         ? pesertaSudahAmbil
             .map(
@@ -1453,6 +1577,12 @@ function renderTabelAdmin() {
                 <div class="nasi-taken-item">
                   ✅ <strong>${p.nama}</strong>
                   <small>${p.id_tiket}</small>
+                  <small>${statusNasi(p)}</small>
+                  ${
+                    p.sudah_ambil_nasi && p.malam_ambil_nasi == null
+                      ? `<button type="button" class="btn-secondary-sm" data-verifikasi-lama data-reg-index="${dataPendaftaranRealtime.indexOf(row)}" data-peserta-index="${peserta.indexOf(p)}">Verifikasi tiket lama</button>`
+                      : ""
+                  }
                 </div>
               `,
             )
@@ -1488,7 +1618,8 @@ function renderTabelAdmin() {
           <td>${(row.malam_ke || []).join(", ")}</td>
           <td>
             <strong>${row.metode_bayar}</strong><br />
-            ${formatRupiah(row.nominal_infak || 0)}
+            Pembayaran: ${formatRupiah(row.nominal_infak || 0)}<br />
+            Shadaqah Sahur Untuk Sahabat Muslim: ${formatRupiah(row.infak_tambahan || 0)}
             ${buktiHtml}
           </td>
           <td>
@@ -1520,6 +1651,51 @@ function renderTabelAdmin() {
       `;
     })
     .join("");
+}
+
+function statusNasi(peserta) {
+  if (Array.isArray(peserta.malam_ambil_nasi)) {
+    return peserta.malam_ambil_nasi.length
+      ? `Sudah ambil: ${peserta.malam_ambil_nasi.join(", ")}`
+      : "Belum ambil";
+  }
+  return peserta.sudah_ambil_nasi
+    ? "Tiket lama: malam penggunaan perlu diverifikasi"
+    : "Belum ambil";
+}
+
+async function verifikasiTiketLama(reg, peserta) {
+  const malamTerdaftar = Array.isArray(reg.malam_ke) ? reg.malam_ke : [];
+  const malam = prompt(
+    `Pastikan malam saat ${peserta.nama} sudah mengambil nasi, lalu masukkan persis salah satu malam berikut:\n${malamTerdaftar.join(", ")}`,
+  );
+  if (malam === null) return;
+  const pilihan = malam.trim();
+  if (!malamTerdaftar.includes(pilihan)) {
+    alert("Malam tidak sesuai dengan pendaftaran. Verifikasi dibatalkan.");
+    return;
+  }
+  if (!confirm(`Catat ${peserta.nama} sudah mengambil nasi pada ${pilihan}?`))
+    return;
+  try {
+    const { data, error } = await db.rpc("proses_tiket_nasi", {
+      p_kode: peserta.id_tiket,
+      p_malam_verifikasi: pilihan,
+    });
+    if (error) throw error;
+    if (data?.status !== "terverifikasi") {
+      alert(
+        data?.pesan ||
+          "Verifikasi tiket lama gagal. Periksa data dan coba lagi.",
+      );
+      return;
+    }
+    alert(`Tiket lama berhasil diverifikasi untuk ${data.malam}.`);
+    await muatDataPendaftaran();
+  } catch (error) {
+    console.error("Gagal memverifikasi tiket lama:", error);
+    alert("Verifikasi tiket lama gagal: " + pesanErrorSupabase(error));
+  }
 }
 
 // Hapus Jama'ah jika berhalangan hadir
@@ -1571,6 +1747,14 @@ async function simpanDariAdmin() {
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
+  if (
+    malamArr.length === 0 ||
+    malamArr.some((malam) => !/^Malam (2[1-9]|30)$/.test(malam))
+  ) {
+    return alert(
+      "Isi malam dengan format Malam 21 sampai Malam 30, dipisahkan koma.",
+    );
+  }
 
   await db.from("master_jamaah").upsert({
     nik_atau_hp: noWa,
@@ -1823,86 +2007,47 @@ async function verifikasiTiketNasi() {
     return;
   }
 
-  let ketemu = null;
-  for (const reg of dataPendaftaranRealtime) {
-    const idx = (reg.peserta || []).findIndex(
-      (p) => p.id_tiket.toUpperCase() === kode,
-    );
-    if (idx !== -1) {
-      ketemu = { reg, idx, peserta: reg.peserta[idx] };
-      break;
-    }
-  }
-
-  if (!ketemu) {
-    tampilkanHasilScan(
-      false,
-      "Tiket Tidak Ditemukan",
-      "Mohon maaf, tiket belum terdaftar. Silakan periksa kembali kode tiket.",
-      `Kode tiket: ${kode}`,
-      suaraSiap,
-    );
-    document.getElementById("inputScanKode").value = "";
-    return;
-  }
-  if (ketemu.peserta.sudah_ambil_nasi) {
-    tampilkanHasilScan(
-      false,
-      "Tiket Sudah Digunakan",
-      "Mohon maaf, tiket ini sudah digunakan untuk mengambil nasi sahur.",
-      `Atas nama: ${ketemu.peserta.nama}`,
-      suaraSiap,
-    );
-    document.getElementById("inputScanKode").value = "";
-    return;
-  }
-
-  const pesertaBaru = ketemu.reg.peserta.map((peserta, idx) =>
-    idx === ketemu.idx ? { ...peserta, sudah_ambil_nasi: true } : peserta,
-  );
-
   verifikasiScanBerjalan = true;
-  let error;
   try {
-    ({ error } = await db
-      .from("pendaftaran_itikaf")
-      .update({ peserta: pesertaBaru })
-      .eq("id", ketemu.reg.id));
+    const { data, error } = await db.rpc("proses_tiket_nasi", { p_kode: kode });
+    if (error) throw error;
+    if (!data || typeof data.status !== "string") {
+      throw new Error("Respons verifikasi tidak dikenal.");
+    }
+    if (data.status !== "berhasil") {
+      tampilkanHasilScan(
+        false,
+        data.status === "sudah_digunakan"
+          ? "Tiket Sudah Digunakan"
+          : "Tiket Belum Dapat Digunakan",
+        data.pesan || "Verifikasi tiket gagal. Periksa data dan coba kembali.",
+        data.malam ? `Malam aktif: ${data.malam}` : `Kode tiket: ${kode}`,
+        suaraSiap,
+      );
+      document.getElementById("inputScanKode").value = "";
+      return;
+    }
+    tampilkanHasilScan(
+      true,
+      "Alhamdulillah, Tiket Valid!",
+      "Silakan menikmati nasi sahur. Semoga ibadah dan sahurnya penuh keberkahan.",
+      `Atas nama: ${data.nama} (${data.jk}). ${data.malam}: sudah diambil.`,
+      suaraSiap,
+    );
+    document.getElementById("inputScanKode").value = "";
+    void muatDataPendaftaran();
   } catch (err) {
     console.error("Gagal memverifikasi tiket:", err);
     tampilkanHasilScan(
       false,
       "Verifikasi Belum Berhasil",
       "Mohon maaf, status tiket belum dapat dipastikan.",
-      "Periksa koneksi dan status tiket sebelum mencoba kembali.",
+      `Periksa koneksi, pemasangan SQL tiket per malam, dan status tiket sebelum mencoba kembali. ${pesanErrorSupabase(err)}`,
       suaraSiap,
     );
-    return;
   } finally {
     verifikasiScanBerjalan = false;
   }
-
-  if (error) {
-    tampilkanHasilScan(
-      false,
-      "Verifikasi Belum Berhasil",
-      "Mohon maaf, status tiket belum berhasil diperbarui.",
-      pesanErrorSupabase(error),
-      suaraSiap,
-    );
-    return;
-  }
-
-  ketemu.reg.peserta = pesertaBaru;
-  tampilkanHasilScan(
-    true,
-    "Alhamdulillah, Tiket Valid!",
-    "Silakan menikmati nasi sahur. Semoga ibadah dan sahurnya penuh keberkahan.",
-    `Atas nama: ${ketemu.peserta.nama} (${ketemu.peserta.jk}). Status: sudah diambil.`,
-    suaraSiap,
-  );
-  document.getElementById("inputScanKode").value = "";
-  muatDataPendaftaran();
 }
 
 // =========================================================
@@ -1939,7 +2084,10 @@ function downloadExcelRapi() {
         "Malam I'tikaf": (reg.malam_ke || []).join(", "),
         "Metode Bayar": reg.metode_bayar,
         "Nominal Infak (Rp)": Number(reg.nominal_infak || 0),
-        "Status Nasi": p.sudah_ambil_nasi ? "Sudah Ambil" : "Belum",
+        "Shadaqah Sahur Untuk Sahabat Muslim per Pendaftaran (Rp)": Number(
+          reg.infak_tambahan || 0,
+        ),
+        "Status Nasi": statusNasi(p),
       });
     });
   });
@@ -1960,7 +2108,8 @@ function downloadExcelRapi() {
     { wch: 30 }, // Malam
     { wch: 15 }, // Metode
     { wch: 18 }, // Nominal
-    { wch: 14 }, // Status Nasi
+    { wch: 50 }, // Shadaqah per pendaftaran
+    { wch: 40 }, // Status Nasi
   ];
 
   const workbook = XLSX.utils.book_new();

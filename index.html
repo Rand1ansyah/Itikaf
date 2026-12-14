@@ -11,7 +11,7 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="itikaf.css?v=unduh-barcode-1" />
+    <link rel="stylesheet" href="itikaf.css?v=bingkai-rgb-1" />
     <!-- Library Supabase, QRCode, & SheetJS (Excel rapi HP & Laptop) -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -254,14 +254,39 @@
           <!-- 4. Metode Pembayaran / Infak Konsumsi -->
           <div class="form-section">
             <h3>4. Pembayaran Infak Sahur</h3>
+            <div class="form-group">
+              <label for="infakTambahan"
+                >Shadaqah Sahur Untuk Sahabat Muslim (opsional, Rp)</label
+              >
+              <input
+                type="text"
+                id="infakTambahan"
+                placeholder="0"
+                inputmode="numeric"
+                aria-describedby="keteranganInfakTambahan"
+              />
+              <p id="keteranganInfakTambahan" class="sub-info">
+                Shadaqah untuk satu pendaftaran, di luar infak peserta per
+                malam.
+              </p>
+            </div>
             <div class="payment-summary">
               <p>
-                Infak per orang: <strong id="displayHargaPerOrang">Rp0</strong>
+                Infak per orang per malam:
+                <strong id="displayHargaPerOrang">Rp0</strong>
               </p>
               <p>
                 Total infak untuk
-                <span id="jumlahPesertaPembayaran">0</span> orang:
-                <strong id="displayTotalInfak">Rp0</strong>
+                <span id="jumlahPesertaPembayaran">0</span> orang ×
+                <span id="jumlahMalamPembayaran">0</span> malam:
+                <strong id="displayInfakPeserta">Rp0</strong>
+              </p>
+              <p>
+                Shadaqah Sahur Untuk Sahabat Muslim:
+                <strong id="displayInfakTambahan">Rp0</strong>
+              </p>
+              <p>
+                Total pembayaran: <strong id="displayTotalInfak">Rp0</strong>
               </p>
             </div>
             <div class="grid-2">
@@ -288,7 +313,14 @@
                   id="nominalInfak"
                   placeholder="0"
                   inputmode="numeric"
+                  aria-describedby="statusNominalInfak"
                 />
+                <p
+                  id="statusNominalInfak"
+                  class="payment-status"
+                  role="status"
+                  aria-live="polite"
+                ></p>
               </div>
             </div>
 
@@ -385,7 +417,8 @@
             <p>
               Simpan atau cetak kartu ini untuk
               <strong>scan pengambilan nasi sahur</strong> di Masjid Al-Falah
-              GDC.
+              GDC. Barcode yang sama dapat digunakan satu kali untuk setiap
+              malam yang dipilih.
             </p>
           </div>
 
@@ -546,13 +579,15 @@
             </div>
 
             <div class="glass-card">
-              <h3>💰 Pengaturan Infak per Orang</h3>
+              <h3>💰 Pengaturan Infak per Orang per Malam</h3>
               <p class="sub-info">
                 Harga ini tampil di menu jama'ah dan totalnya dihitung sesuai
-                jumlah peserta.
+                jumlah peserta dan malam yang dipilih.
               </p>
               <div class="form-group">
-                <label for="setHargaPerOrang">Harga infak per orang (Rp)</label>
+                <label for="setHargaPerOrang"
+                  >Infak per orang per malam (Rp)</label
+                >
                 <input
                   type="text"
                   id="setHargaPerOrang"
@@ -566,6 +601,25 @@
                 onclick="simpanHargaPerOrang()"
               >
                 Simpan Harga
+              </button>
+            </div>
+
+            <div class="glass-card">
+              <h3>📅 Jadwal Tiket Nasi Sahur</h3>
+              <p class="sub-info">
+                Tentukan tanggal dimulainya Malam 21. Setiap malam berlaku mulai
+                pukul 18.00 WIB hingga sebelum 18.00 WIB keesokan harinya.
+              </p>
+              <div class="form-group">
+                <label for="tanggalMalam21">Tanggal mulai Malam 21 (WIB)</label>
+                <input type="date" id="tanggalMalam21" />
+              </div>
+              <button
+                type="button"
+                class="btn-gold"
+                onclick="simpanJadwalMalam()"
+              >
+                Simpan Jadwal Malam
               </button>
             </div>
 
@@ -703,6 +757,11 @@
           <!-- Baris 3: Scan Barcode / Verifikasi Pengambilan Nasi -->
           <div class="glass-card">
             <h3>🍱 Verifikasi Barcode Pengambilan Nasi Sahur</h3>
+            <p class="sub-info">
+              Barcode berlaku sekali pada setiap malam yang dipilih, mulai pukul
+              18.00 WIB. Barcode lama yang sudah dipakai harus diverifikasi pada
+              daftar jama'ah sebelum digunakan kembali.
+            </p>
             <div class="form-group">
               <label for="metodeScan">Pilih alat scan</label>
               <select id="metodeScan">
@@ -858,6 +917,6 @@
     <!-- Area Khusus Cetak Thermal Bluetooth 58mm -->
     <div id="printArea" class="print-only"></div>
 
-    <script src="itikaf.js?v=peringatan-struk-1"></script>
+    <script src="itikaf.js?v=shadaqah-sahur-1"></script>
   </body>
 </html>
