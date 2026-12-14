@@ -11,12 +11,14 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="itikaf.css?v=bingkai-rgb-1" />
-    <!-- Library Supabase, QRCode, & SheetJS (Excel rapi HP & Laptop) -->
+    <link rel="stylesheet" href="itikaf.css?v=rekap-lebar-1" />
+    <!-- Library Supabase, QRCode, SheetJS, dan PDF -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@3.0.4/dist/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   </head>
   <body>
     <!-- Latar Bintang Malam Lailatul Qadar -->
@@ -624,7 +626,7 @@
             </div>
 
             <div class="glass-card admin-recap-card">
-              <h3>📊 Rekap & Download Data Excel</h3>
+              <h3>📊 Rekap & Download Data</h3>
               <div class="stats-row">
                 <div class="stat-pill">
                   <span id="statTotalRombongan">0</span>
@@ -641,6 +643,13 @@
                 onclick="downloadExcelRapi()"
               >
                 📥 Download Excel (.xlsx) Rapi (Laptop & HP)
+              </button>
+              <button
+                type="button"
+                class="btn-excel btn-pdf"
+                onclick="downloadRekapPdf()"
+              >
+                📄 Download Rekap PDF
               </button>
             </div>
           </div>
@@ -917,6 +926,6 @@
     <!-- Area Khusus Cetak Thermal Bluetooth 58mm -->
     <div id="printArea" class="print-only"></div>
 
-    <script src="itikaf.js?v=shadaqah-sahur-1"></script>
+    <script src="itikaf.js?v=rekap-pdf-kontak-1"></script>
   </body>
 </html>

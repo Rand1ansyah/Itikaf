@@ -2051,8 +2051,169 @@ async function verifikasiTiketNasi() {
 }
 
 // =========================================================
-// EXPORT EXCEL RAPI UNTUK LAPTOP & HP (.XLSX)
+// EXPORT REKAP UNTUK LAPTOP & HP
 // =========================================================
+function downloadRekapPdf() {
+  if (dataPendaftaranRealtime.length === 0) {
+    return alert("Belum ada data jama'ah untuk diunduh.");
+  }
+  if (!window.jspdf?.jsPDF) {
+    return alert(
+      "Library PDF belum tersedia. Periksa koneksi internet dan muat ulang halaman.",
+    );
+  }
+
+  try {
+    const pdf = new window.jspdf.jsPDF({
+      orientation: "landscape",
+      unit: "mm",
+      format: "a4",
+    });
+    if (typeof pdf.autoTable !== "function") {
+      throw new Error(
+        "Library tabel PDF belum tersedia. Periksa koneksi internet dan muat ulang halaman.",
+      );
+    }
+
+    const totalPeserta = dataPendaftaranRealtime.reduce(
+      (total, reg) =>
+        total + (Array.isArray(reg.peserta) ? reg.peserta.length : 0),
+      0,
+    );
+    const waktuCetak = new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Jakarta",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date());
+    const baris = dataPendaftaranRealtime.map((reg, index) => {
+      const peserta = Array.isArray(reg.peserta) ? reg.peserta : [];
+      const tanggal = new Date(reg.tanggal_daftar);
+      const tanggalDaftar = Number.isNaN(tanggal.getTime())
+        ? "Tanggal tidak tersedia"
+        : new Intl.DateTimeFormat("id-ID", {
+            timeZone: "Asia/Jakarta",
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+          }).format(tanggal) + " WIB";
+      return [
+        String(index + 1),
+        `${reg.kode_registrasi || "-"}\n${tanggalDaftar}`,
+        `PJ: ${reg.nama_pj || "-"}\nHP PJ: ${reg.no_wa_pj || "-"}\nAlamat PJ: ${reg.alamat || "-"}`,
+        peserta
+          .map((p) => `${p.nama} (${p.jk || "-"})\n${p.id_tiket || "-"}`)
+          .join("\n\n") || "-",
+        Array.isArray(reg.malam_ke) ? reg.malam_ke.join("\n") : "-",
+        peserta.map((p) => `${p.nama}: ${statusNasi(p)}`).join("\n\n") || "-",
+        `${reg.metode_bayar || "-"}\nPembayaran: ${formatRupiah(reg.nominal_infak || 0)}\nShadaqah Sahur Untuk Sahabat Muslim: ${formatRupiah(reg.infak_tambahan || 0)}`,
+      ];
+    });
+
+    pdf.autoTable({
+      head: [
+        [
+          "No.",
+          "Kode / Tanggal",
+          "Penanggung Jawab / HP / Alamat",
+          "Peserta / Kode Tiket",
+          "Malam",
+          "Status Nasi Sahur",
+          "Pembayaran",
+        ],
+      ],
+      body: baris,
+      startY: 37,
+      margin: { top: 37, right: 12, bottom: 14, left: 12 },
+      theme: "grid",
+      styles: {
+        font: "helvetica",
+        fontSize: 7,
+        cellPadding: 2,
+        overflow: "linebreak",
+        valign: "top",
+        textColor: [30, 41, 59],
+        lineColor: [220, 226, 232],
+      },
+      headStyles: {
+        fillColor: [6, 95, 70],
+        textColor: [255, 255, 255],
+        fontStyle: "bold",
+      },
+      alternateRowStyles: { fillColor: [242, 248, 246] },
+      columnStyles: {
+        0: { cellWidth: 8 },
+        1: { cellWidth: 29 },
+        2: { cellWidth: 38 },
+        3: { cellWidth: 56 },
+        4: { cellWidth: 25 },
+        5: { cellWidth: 54 },
+        6: { cellWidth: 63 },
+      },
+      rowPageBreak: "avoid",
+      didParseCell: (data) => {
+        if (data.section !== "body") return;
+        if (
+          data.column.index === 5 &&
+          data.cell.raw.includes("perlu diverifikasi")
+        ) {
+          data.cell.styles.fillColor = [255, 247, 220];
+        } else if (
+          data.column.index === 5 &&
+          data.cell.raw.includes("Sudah ambil")
+        ) {
+          data.cell.styles.fillColor = [224, 245, 232];
+        } else if (data.column.index === 6) {
+          data.cell.styles.fillColor = [235, 243, 255];
+        }
+      },
+      didDrawPage: (data) => {
+        const lebar = pdf.internal.pageSize.getWidth();
+        const tinggi = pdf.internal.pageSize.getHeight();
+        pdf.setFillColor(6, 78, 59);
+        pdf.rect(0, 0, lebar, 24, "F");
+        pdf.setTextColor(255, 255, 255);
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(15);
+        pdf.text("REKAP PENDAFTARAN I'TIKAF", 12, 10);
+        pdf.setFont("helvetica", "normal");
+        pdf.setFontSize(9);
+        pdf.text("Masjid Al-Falah Grand Depok City", 12, 17);
+        pdf.text(`Dicetak: ${waktuCetak} WIB`, lebar - 12, 17, {
+          align: "right",
+        });
+        pdf.setTextColor(30, 41, 59);
+        pdf.setFontSize(9);
+        pdf.text(
+          `${dataPendaftaranRealtime.length} pendaftaran  |  ${totalPeserta} peserta`,
+          12,
+          30,
+        );
+        pdf.setTextColor(100, 116, 139);
+        pdf.setFontSize(8);
+        pdf.text(
+          "Nominal pembayaran dicatat sesuai isian jama'ah; perlu konfirmasi panitia.",
+          12,
+          tinggi - 7,
+        );
+        pdf.text(`Halaman ${data.pageNumber}`, lebar - 12, tinggi - 7, {
+          align: "right",
+        });
+      },
+    });
+    pdf.save(
+      `Rekap_Itikaf_Masjid_AlFalah_${new Date().toISOString().slice(0, 10)}.pdf`,
+    );
+  } catch (error) {
+    console.error("Gagal membuat rekap PDF:", error);
+    alert("Gagal membuat rekap PDF: " + error.message);
+  }
+}
+
 function downloadExcelRapi() {
   if (dataPendaftaranRealtime.length === 0) {
     return alert("Belum ada data jama'ah untuk diunduh.");

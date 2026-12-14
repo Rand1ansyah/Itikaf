@@ -666,6 +666,11 @@ select:focus {
   cursor: pointer;
 }
 
+.btn-pdf {
+  margin-top: 10px;
+  background: #9f3345;
+}
+
 .btn-danger-sm {
   background: rgba(239, 68, 68, 0.18);
   color: #fca5a5;
@@ -762,9 +767,14 @@ select:focus {
 }
 
 .admin-top-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 18px;
+}
+
+.admin-top-grid > .glass-card {
+  flex: 1 1 300px;
+  min-width: 0;
 }
 
 .stats-row {
@@ -1101,7 +1111,6 @@ select:focus {
   }
 
   .admin-top-grid {
-    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
 
