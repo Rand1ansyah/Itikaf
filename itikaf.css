@@ -947,7 +947,19 @@ select:focus {
 }
 
 .admin-participant {
-  margin-bottom: 4px;
+  margin-bottom: 10px;
+}
+
+.admin-participant-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.admin-participant-actions button {
+  font-size: 0.72rem;
+  padding: 4px 8px;
 }
 
 .admin-participant-ticket {

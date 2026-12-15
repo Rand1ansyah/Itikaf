@@ -11,7 +11,7 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="itikaf.css?v=kupon-konsumsi-1" />
+    <link rel="stylesheet" href="itikaf.css?v=kelola-peserta-1" />
     <!-- Library Supabase, QRCode, SheetJS, dan PDF -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -1051,29 +1051,100 @@
             </div>
           </div>
           <dialog
+            id="editPesertaModal"
+            class="rekap-edit-modal"
+            aria-labelledby="editPesertaTitle"
+          >
+            <form id="formEditPeserta">
+              <h3 id="editPesertaTitle">Edit Peserta</h3>
+              <p id="editPesertaKode" class="sub-info"></p>
+              <div class="form-group">
+                <label for="editNamaPeserta">Nama peserta</label>
+                <input id="editNamaPeserta" type="text" required />
+              </div>
+              <div class="form-group">
+                <label for="editKategoriSatu">Kategori peserta</label>
+                <select id="editKategoriSatu" required>
+                  <option value="">Pilih kategori</option>
+                  <option value="Dewasa">Dewasa</option>
+                  <option value="Remaja">Remaja</option>
+                  <option value="Anak-anak">Anak-anak</option>
+                </select>
+              </div>
+              <label class="checkbox-inline">
+                <input id="editNamaPjJuga" type="checkbox" />
+                Ubah juga nama penanggung jawab pada pendaftaran ini
+              </label>
+              <p class="sub-info">
+                Centang hanya jika peserta ini adalah PJ. Data master alumni
+                tidak berubah.
+              </p>
+              <p
+                id="statusEditPeserta"
+                class="sub-info"
+                role="status"
+                aria-live="polite"
+              ></p>
+              <div class="rekap-edit-actions">
+                <button type="submit" id="simpanEditPeserta" class="btn-gold">
+                  Simpan Perubahan
+                </button>
+                <button
+                  type="button"
+                  id="batalEditPeserta"
+                  class="btn-secondary-sm"
+                >
+                  Batal
+                </button>
+              </div>
+            </form>
+          </dialog>
+          <dialog
             id="editRekapModal"
             class="rekap-edit-modal"
             aria-labelledby="editRekapTitle"
           >
             <form id="formEditRekap">
               <h3 id="editRekapTitle">Perbaiki Data Rekap</h3>
-              <p class="sub-info">
-                Wilayah berlaku untuk seluruh peserta. Kosongkan kategori atau
-                wilayah jika belum diketahui.
-              </p>
-              <div class="form-group">
-                <label for="editWilayah">Wilayah rombongan</label>
-                <select id="editWilayah">
-                  <option value="">Belum diketahui</option>
-                  <option value="Cluster Anggrek 3">Cluster Anggrek 3</option>
-                  <option value="Cluster Anggrek 2">Cluster Anggrek 2</option>
-                  <option value="Cluster New Anggrek 3">
-                    Cluster New Anggrek 3
-                  </option>
-                  <option value="Luar Anggrek 2 dan 3">Jama'ah</option>
-                </select>
+              <div class="grid-2">
+                <div class="form-group">
+                  <label for="editNamaPj">Nama penanggung jawab</label>
+                  <input id="editNamaPj" type="text" required />
+                </div>
+                <div class="form-group">
+                  <label for="editJkPj">Jenis kelamin PJ</label>
+                  <select id="editJkPj">
+                    <option value="">Belum diketahui</option>
+                    <option value="Laki-laki">Laki-laki</option>
+                    <option value="Perempuan">Perempuan</option>
+                  </select>
+                </div>
               </div>
-              <div id="editKategoriPeserta"></div>
+              <div class="form-group">
+                <label for="editAlamatPj">Alamat / cluster</label>
+                <input id="editAlamatPj" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="editPesertaPj"
+                  >Selaraskan data PJ dengan peserta</label
+                >
+                <select id="editPesertaPj">
+                  <option value="">
+                    Jangan ubah nama / jenis kelamin peserta
+                  </option>
+                </select>
+                <small class="hint"
+                  >Pilih hanya jika peserta tersebut adalah PJ. Data alumni
+                  tidak berubah.</small
+                >
+              </div>
+              <div class="form-group">
+                <label>Malam I'tikaf</label>
+                <div id="editMalamRekap" class="malam-grid"></div>
+                <small class="hint"
+                  >Malam yang sudah digunakan tidak dapat dihapus.</small
+                >
+              </div>
               <div class="grid-2">
                 <div class="form-group">
                   <label for="editNominal">Pembayaran tercatat (Rp)</label>
@@ -1088,6 +1159,7 @@
                 Shadaqah termasuk dalam pembayaran. Nominal yang tidak sesuai
                 tetap ditandai untuk diperiksa.
               </p>
+              <p id="infoNominalMalam" class="sub-info" aria-live="polite"></p>
               <p
                 id="statusEditRekap"
                 class="sub-info"
@@ -1135,6 +1207,6 @@
     <!-- Area Khusus Cetak Thermal Bluetooth 58mm -->
     <div id="printArea" class="print-only"></div>
 
-    <script src="itikaf.js?v=rekap-pdf-a4-1"></script>
+    <script src="itikaf.js?v=perbaiki-data-pj-2"></script>
   </body>
 </html>
