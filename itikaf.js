@@ -2520,7 +2520,7 @@ async function verifikasiTiketNasi() {
 // =========================================================
 // EXPORT REKAP UNTUK LAPTOP & HP
 // =========================================================
-function downloadRekapPdf() {
+async function downloadRekapPdf() {
   if (statusDataPendaftaran !== "siap") {
     return alert(
       "Data pendaftaran belum berhasil dimuat. Periksa koneksi dan muat ulang halaman.",
@@ -2536,6 +2536,10 @@ function downloadRekapPdf() {
   }
 
   try {
+    const logo = document.getElementById("masjidLogo");
+    if (!logo) throw new Error("Logo masjid tidak tersedia.");
+    await logo.decode();
+
     const pdf = new window.jspdf.jsPDF({
       orientation: "landscape",
       unit: "mm",
@@ -2550,12 +2554,47 @@ function downloadRekapPdf() {
     const rekap = hitungRekap(dataPendaftaranRealtime);
     const kategoriTeks = (jumlah) =>
       `${jumlah} (${formatPersentase(jumlah, rekap.totalPeserta)}%)`;
-    const ringkasan = [
-      `${dataPendaftaranRealtime.length} pendaftaran | ${rekap.totalPeserta} peserta`,
-      `Kategori: Dewasa ${kategoriTeks(rekap.kategori.Dewasa)} | Remaja ${kategoriTeks(rekap.kategori.Remaja)} | Anak-anak ${kategoriTeks(rekap.kategori["Anak-anak"])} | Belum diketahui ${kategoriTeks(rekap.kategoriUnknown)}`,
-      `Area Domisili Peserta (sesuai PJ): Cluster Anggrek 3 ${rekap.wilayah.anggrek3} | Cluster Anggrek 2 ${rekap.wilayah.anggrek2} | Cluster New Anggrek 3 ${rekap.wilayah.newAnggrek3} | Jama'ah ${rekap.wilayah.luar} | Belum diketahui ${rekap.wilayah.unknown}`,
-      `Nominal tercatat: Pendaftaran I'tikaf ${formatTotalRekap(rekap, rekap.uangPendaftaran)} | Shadaqah ${formatTotalRekap(rekap, rekap.uangShadaqah)} | Keseluruhan ${formatTotalRekap(rekap, rekap.uangTotal)}`,
-      `Pemasukan per metode (termasuk shadaqah): Tunai ${formatTotalRekap(rekap, rekap.uangMetode.Tunai)} | QRIS ${formatTotalRekap(rekap, rekap.uangMetode.QRIS)} | Transfer ${formatTotalRekap(rekap, rekap.uangMetode["Transfer BSI"])}`,
+    const kotakRingkasan = [
+      {
+        judul: "PESERTA & KATEGORI",
+        baris: [
+          `Pendaftaran: ${dataPendaftaranRealtime.length}`,
+          `Total peserta: ${rekap.totalPeserta}`,
+          `Dewasa: ${kategoriTeks(rekap.kategori.Dewasa)}`,
+          `Remaja: ${kategoriTeks(rekap.kategori.Remaja)}`,
+          `Anak-anak: ${kategoriTeks(rekap.kategori["Anak-anak"])}`,
+          `Belum diketahui: ${kategoriTeks(rekap.kategoriUnknown)}`,
+        ],
+      },
+      {
+        judul: "AREA DOMISILI (SESUAI PJ)",
+        baris: [
+          `Cluster Anggrek 3: ${rekap.wilayah.anggrek3}`,
+          `Cluster Anggrek 2: ${rekap.wilayah.anggrek2}`,
+          `Cluster New Anggrek 3: ${rekap.wilayah.newAnggrek3}`,
+          `Jama'ah: ${rekap.wilayah.luar}`,
+          `Belum diketahui: ${rekap.wilayah.unknown}`,
+        ],
+      },
+      {
+        judul: "NOMINAL TERCATAT",
+        baris: [
+          `Pendaftaran I'tikaf: ${formatTotalRekap(rekap, rekap.uangPendaftaran)}`,
+          `Shadaqah: ${formatTotalRekap(rekap, rekap.uangShadaqah)}`,
+          `Total keseluruhan: ${formatTotalRekap(rekap, rekap.uangTotal)}`,
+        ],
+      },
+      {
+        judul: "PEMASUKAN PER METODE",
+        baris: [
+          "Termasuk shadaqah",
+          `Tunai: ${formatTotalRekap(rekap, rekap.uangMetode.Tunai)}`,
+          `QRIS: ${formatTotalRekap(rekap, rekap.uangMetode.QRIS)}`,
+          `Transfer: ${formatTotalRekap(rekap, rekap.uangMetode["Transfer BSI"])}`,
+        ],
+      },
+    ];
+    const catatanRingkasan = [
       `${rekap.perluPeriksa} pendaftaran dengan nominal bermasalah tidak termasuk dalam total. Nominal belum tentu telah diterima.`,
       ...(rekap.metodeTidakDiketahui
         ? [
@@ -2563,12 +2602,28 @@ function downloadRekapPdf() {
           ]
         : []),
     ];
+    const lebarHalaman = pdf.internal.pageSize.getWidth();
+    const jarakKotak = 3;
+    const lebarKotak = (lebarHalaman - 24 - jarakKotak * 3) / 4;
+    const atasKotak = 28;
+    const ukuranFontRingkasan = 8.5;
+    const tinggiBaris = 4;
     pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(8);
-    const barisRingkasan = ringkasan.flatMap((baris) =>
-      pdf.splitTextToSize(baris, pdf.internal.pageSize.getWidth() - 24),
+    pdf.setFontSize(ukuranFontRingkasan);
+    kotakRingkasan.forEach((kotak) => {
+      kotak.barisTerbungkus = kotak.baris.flatMap((baris) =>
+        pdf.splitTextToSize(baris, lebarKotak - 6),
+      );
+    });
+    const tinggiKotak =
+      10 +
+      Math.max(...kotakRingkasan.map((kotak) => kotak.barisTerbungkus.length)) *
+        tinggiBaris;
+    const barisCatatan = catatanRingkasan.flatMap((baris) =>
+      pdf.splitTextToSize(baris, lebarHalaman - 24),
     );
-    const awalTabel = 31 + barisRingkasan.length * 4 + 3;
+    const atasCatatan = atasKotak + tinggiKotak + 4;
+    const awalTabel = atasCatatan + barisCatatan.length * tinggiBaris + 4;
     const waktuCetak = new Intl.DateTimeFormat("id-ID", {
       timeZone: "Asia/Jakarta",
       day: "2-digit",
@@ -2620,7 +2675,7 @@ function downloadRekapPdf() {
       ],
       body: baris,
       startY: awalTabel,
-      margin: { top: awalTabel, right: 12, bottom: 14, left: 12 },
+      margin: { top: 29, right: 12, bottom: 14, left: 12 },
       theme: "grid",
       styles: {
         font: "helvetica",
@@ -2673,19 +2728,50 @@ function downloadRekapPdf() {
         const tinggi = pdf.internal.pageSize.getHeight();
         pdf.setFillColor(6, 78, 59);
         pdf.rect(0, 0, lebar, 24, "F");
+        const tinggiLogo = 16;
+        const lebarLogo = (tinggiLogo * logo.naturalWidth) / logo.naturalHeight;
+        pdf.addImage(logo, "JPEG", 12, 4, lebarLogo, tinggiLogo, "logo-masjid");
         pdf.setTextColor(255, 255, 255);
         pdf.setFont("helvetica", "bold");
         pdf.setFontSize(15);
-        pdf.text("REKAP PENDAFTARAN I'TIKAF", 12, 10);
+        pdf.text("REKAP PENDAFTARAN I'TIKAF", 12 + lebarLogo + 4, 10);
         pdf.setFont("helvetica", "normal");
         pdf.setFontSize(9);
-        pdf.text("Masjid Al-Falah Grand Depok City", 12, 17);
+        pdf.text("Masjid Al-Falah Grand Depok City", 12 + lebarLogo + 4, 17);
         pdf.text(`Dicetak: ${waktuCetak} WIB`, lebar - 12, 17, {
           align: "right",
         });
-        pdf.setTextColor(30, 41, 59);
-        pdf.setFontSize(8);
-        pdf.text(barisRingkasan, 12, 30, { lineHeightFactor: 1.4 });
+        if (data.pageNumber === 1) {
+          kotakRingkasan.forEach((kotak, index) => {
+            const x = 12 + index * (lebarKotak + jarakKotak);
+            pdf.setFillColor(245, 250, 247);
+            pdf.setDrawColor(205, 225, 215);
+            pdf.roundedRect(
+              x,
+              atasKotak,
+              lebarKotak,
+              tinggiKotak,
+              1.5,
+              1.5,
+              "FD",
+            );
+            pdf.setTextColor(6, 95, 70);
+            pdf.setFont("helvetica", "bold");
+            pdf.setFontSize(ukuranFontRingkasan);
+            pdf.text(kotak.judul, x + 3, atasKotak + 5);
+            pdf.setTextColor(30, 41, 59);
+            pdf.setFont("helvetica", "normal");
+            pdf.text(kotak.barisTerbungkus, x + 3, atasKotak + 10, {
+              lineHeightFactor: tinggiBaris / (ukuranFontRingkasan * 0.352778),
+            });
+          });
+          pdf.setTextColor(71, 85, 105);
+          pdf.setFont("helvetica", "normal");
+          pdf.setFontSize(ukuranFontRingkasan);
+          pdf.text(barisCatatan, 12, atasCatatan, {
+            lineHeightFactor: tinggiBaris / (ukuranFontRingkasan * 0.352778),
+          });
+        }
         pdf.setTextColor(100, 116, 139);
         pdf.setFontSize(8);
         pdf.text(
