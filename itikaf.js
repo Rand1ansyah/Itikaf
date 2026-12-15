@@ -58,6 +58,9 @@ async function simpanMasterJamaah(data) {
 let daftarAnggota = [];
 let dataPendaftaranRealtime = [];
 let statusDataPendaftaran = "memuat";
+let tanggalMalam21Rekap = null;
+let statusJadwalRekap = "memuat";
+let malamRekapTerakhir = null;
 let batasWaktuAktif = null;
 let hargaPerOrang = 0;
 let hargaInfakTersedia = false;
@@ -74,6 +77,7 @@ let verifikasiScanBerjalan = false;
 let printerBluetooth = null;
 let printerSedangMencetak = false;
 let dataTiketCetak = null;
+let idPendaftaranCetak = null;
 let dataEditRekap = null;
 let nominalManualEditRekap = "";
 let dataEditPeserta = null;
@@ -126,6 +130,9 @@ document.addEventListener("DOMContentLoaded", () => {
   muatPengaturanBatasWaktu();
   muatDataPendaftaran();
   subscribeRealtimeSupabase();
+  document
+    .getElementById("pilihMalamRekap")
+    .addEventListener("change", renderRekapMalam);
 
   // Sinkronkan nama PJ ke list peserta jika dicentang
   document.getElementById("namaPj").addEventListener("input", syncPjKePeserta);
@@ -277,6 +284,29 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("batalEditPeserta").addEventListener("click", () => {
     document.getElementById("editPesertaModal").close();
   });
+  document.getElementById("batalCetakPeserta").addEventListener("click", () => {
+    document.getElementById("cetakPesertaModal").close();
+  });
+  const daftarCetak = document.getElementById("daftarCetakPeserta");
+  const pilihSemuaCetak = document.getElementById("pilihSemuaCetakPeserta");
+  pilihSemuaCetak.addEventListener("change", () => {
+    daftarCetak.querySelectorAll('input[type="checkbox"]').forEach((input) => {
+      input.checked = pilihSemuaCetak.checked;
+    });
+  });
+  daftarCetak.addEventListener("change", () => {
+    const pilihan = [...daftarCetak.querySelectorAll('input[type="checkbox"]')];
+    const jumlahDipilih = pilihan.filter((input) => input.checked).length;
+    pilihSemuaCetak.checked = jumlahDipilih === pilihan.length;
+    pilihSemuaCetak.indeterminate =
+      jumlahDipilih > 0 && jumlahDipilih < pilihan.length;
+  });
+  document
+    .getElementById("formCetakPeserta")
+    .addEventListener("submit", (event) => {
+      event.preventDefault();
+      cetakPesertaTerpilih();
+    });
   document
     .getElementById("inputScanKode")
     .addEventListener("keydown", (event) => {
@@ -384,8 +414,10 @@ function initJamRealtime() {
       now.toLocaleDateString("id-ID", opsi) + " WIB";
 
     updateCountdownBatasWaktu(now);
+    if (malamAktifRekap(now) !== malamRekapTerakhir) renderRekapMalam();
   };
   updateClock();
+  renderRekapMalam();
   setInterval(updateClock, 1000);
 }
 
@@ -554,24 +586,33 @@ async function muatPengaturanBatasWaktu() {
   if (!db) {
     document.getElementById("displayBatasWaktu").textContent =
       "Supabase tidak terhubung";
+    perbaruiJadwalRekap(null, "gagal");
     return;
   }
 
-  const { data, error } = await db
-    .from("pengaturan_itikaf")
-    .select("*")
-    .eq("id", 1)
-    .single();
+  let hasil;
+  try {
+    hasil = await db.from("pengaturan_itikaf").select("*").eq("id", 1).single();
+  } catch (error) {
+    console.error("Gagal memuat pengaturan batas waktu:", error);
+    document.getElementById("displayBatasWaktu").textContent =
+      "Gagal memuat jadwal";
+    perbaruiJadwalRekap(null, "gagal");
+    return;
+  }
+  const { data, error } = hasil;
 
   if (error) {
     console.error("Gagal memuat pengaturan batas waktu:", error);
     document.getElementById("displayBatasWaktu").textContent =
       "Gagal memuat jadwal";
+    perbaruiJadwalRekap(null, "gagal");
     return;
   }
   perbaruiHargaInfak(data?.harga_per_orang);
   document.getElementById("tanggalMalam21").value =
     data?.tanggal_malam_21 || "";
+  perbaruiJadwalRekap(data?.tanggal_malam_21, "siap");
   setInputRupiah(document.getElementById("setHargaPerOrang"), hargaPerOrang);
   updateRingkasanPembayaran();
 
@@ -742,6 +783,7 @@ async function simpanJadwalMalam() {
     return alert(
       "Pengaturan belum tersedia. Simpan batas waktu pendaftaran terlebih dahulu.",
     );
+  perbaruiJadwalRekap(tanggal, "siap");
   alert("Jadwal malam berhasil disimpan.");
 }
 
@@ -1510,8 +1552,75 @@ function cetakBarcodeUlang(id) {
     return alert("Pendaftaran ini belum memiliki data peserta untuk dicetak.");
   }
 
-  tampilkanKartuBarcode(pendaftaran, false);
-  printThermalBluetooth();
+  const kodePeserta = pendaftaran.peserta.map((peserta) => peserta.id_tiket);
+  if (
+    kodePeserta.some((kode) => typeof kode !== "string" || !kode.trim()) ||
+    new Set(kodePeserta).size !== kodePeserta.length
+  ) {
+    return alert(
+      "Kode tiket peserta tidak lengkap atau duplikat. Periksa data pendaftaran.",
+    );
+  }
+
+  idPendaftaranCetak = id;
+  document.getElementById("cetakPesertaInfo").textContent =
+    `Pendaftaran ${pendaftaran.kode_registrasi} — pilih peserta yang akan dicetak.`;
+  const daftar = document.getElementById("daftarCetakPeserta");
+  daftar.replaceChildren();
+  pendaftaran.peserta.forEach((peserta) => {
+    const label = document.createElement("label");
+    label.className = "checkbox-inline";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.value = peserta.id_tiket;
+    const nama = document.createElement("span");
+    nama.textContent = peserta.nama;
+    const kode = document.createElement("small");
+    kode.textContent = `(${peserta.id_tiket})`;
+    label.append(checkbox, nama, kode);
+    daftar.appendChild(label);
+  });
+  const pilihSemua = document.getElementById("pilihSemuaCetakPeserta");
+  pilihSemua.checked = false;
+  pilihSemua.indeterminate = false;
+  document.getElementById("statusCetakPeserta").textContent = "";
+  document.getElementById("cetakPesertaModal").showModal();
+}
+
+function cetakPesertaTerpilih() {
+  const status = document.getElementById("statusCetakPeserta");
+  if (printerSedangMencetak) {
+    status.textContent = "Tunggu sampai proses cetak selesai.";
+    return;
+  }
+  const pilihan = [
+    ...document.querySelectorAll(
+      '#daftarCetakPeserta input[type="checkbox"]:checked',
+    ),
+  ].map((input) => input.value);
+  if (!pilihan.length) {
+    status.textContent = "Pilih minimal satu peserta untuk dicetak.";
+    return;
+  }
+
+  const pendaftaran = dataPendaftaranRealtime.find(
+    (item) => String(item.id) === String(idPendaftaranCetak),
+  );
+  const peserta = Array.isArray(pendaftaran?.peserta)
+    ? pendaftaran.peserta.filter((item) => pilihan.includes(item.id_tiket))
+    : [];
+  if (
+    peserta.length !== pilihan.length ||
+    new Set(peserta.map((item) => item.id_tiket)).size !== pilihan.length
+  ) {
+    status.textContent =
+      "Data peserta berubah. Tutup dan buka kembali pilihan cetak.";
+    return;
+  }
+
+  tampilkanKartuBarcode({ ...pendaftaran, peserta }, false);
+  document.getElementById("cetakPesertaModal").close();
+  void printThermalBluetooth();
 }
 
 // =========================================================
@@ -1684,6 +1793,7 @@ function subscribeRealtimeSupabase() {
         if (payload.new) {
           document.getElementById("tanggalMalam21").value =
             payload.new.tanggal_malam_21 || "";
+          perbaruiJadwalRekap(payload.new.tanggal_malam_21, "siap");
           perbaruiHargaInfak(payload.new.harga_per_orang);
           setInputRupiah(
             document.getElementById("setHargaPerOrang"),
@@ -1720,6 +1830,101 @@ function nominalRekapValid(reg) {
   const nominal = bacaNominalRekap(reg.nominal_infak);
   const shadaqah = bacaNominalRekap(reg.infak_tambahan);
   return nominal !== null && shadaqah !== null && nominal >= shadaqah;
+}
+
+function malamAktifRekap(sekarang = new Date()) {
+  const mulai = mulaiJadwalRekap();
+  if (mulai === null) return null;
+  const nomor = Math.floor((sekarang.getTime() - mulai) / 86400000) + 21;
+  return nomor >= 21 && nomor <= 30 ? `Malam ${nomor}` : null;
+}
+
+function mulaiJadwalRekap() {
+  if (statusJadwalRekap !== "siap" || !tanggalMalam21Rekap) return null;
+  const mulai = Date.parse(`${tanggalMalam21Rekap}T18:00:00+07:00`);
+  return Number.isFinite(mulai) ? mulai : null;
+}
+
+function malamWaktuPendaftaran(reg) {
+  const mulai = mulaiJadwalRekap();
+  const waktu = reg.created_at ?? reg.tanggal_daftar;
+  if (mulai === null || typeof waktu !== "string" || !waktu.trim()) return null;
+  const tanggal = Date.parse(waktu);
+  if (!Number.isFinite(tanggal)) return null;
+  const nomor = Math.max(21, Math.floor((tanggal - mulai) / 86400000) + 21);
+  return nomor <= 30 ? `Malam ${nomor}` : null;
+}
+
+function malamDipilihRekap() {
+  const pilihan = document.getElementById("pilihMalamRekap").value;
+  return pilihan || malamAktifRekap();
+}
+
+function perbaruiJadwalRekap(tanggal, status) {
+  tanggalMalam21Rekap = tanggal || null;
+  statusJadwalRekap = status;
+  renderRekapMalam();
+}
+
+function malamPendaftaranValid(reg) {
+  return (
+    Array.isArray(reg.malam_ke) &&
+    reg.malam_ke.length > 0 &&
+    reg.malam_ke.every((malam) => /^Malam (2[1-9]|30)$/.test(malam)) &&
+    new Set(reg.malam_ke).size === reg.malam_ke.length
+  );
+}
+
+function siapkanDataRekapMalam(malam) {
+  return dataPendaftaranRealtime
+    .filter((reg) => {
+      const ikut = Array.isArray(reg.malam_ke) && reg.malam_ke.includes(malam);
+      const adaShadaqah = bacaNominalRekap(reg.infak_tambahan) !== 0;
+      return ikut || (adaShadaqah && malamWaktuPendaftaran(reg) === malam);
+    })
+    .map((reg) => {
+      const ikutMalam =
+        Array.isArray(reg.malam_ke) && reg.malam_ke.includes(malam);
+      const shadaqahMalam =
+        bacaNominalRekap(reg.infak_tambahan) !== 0 &&
+        malamWaktuPendaftaran(reg) === malam;
+      let alokasiInfak = null;
+      let alokasiShadaqah = null;
+      if (ikutMalam && malamPendaftaranValid(reg) && nominalRekapValid(reg)) {
+        const malamTerurut = [...reg.malam_ke].sort();
+        const terakhir = malam === malamTerurut[malamTerurut.length - 1];
+        const infak =
+          bacaNominalRekap(reg.nominal_infak) -
+          bacaNominalRekap(reg.infak_tambahan);
+        alokasiInfak =
+          Math.floor(infak / malamTerurut.length) +
+          (terakhir ? infak % malamTerurut.length : 0);
+      }
+      if (shadaqahMalam && nominalRekapValid(reg)) {
+        alokasiShadaqah = bacaNominalRekap(reg.infak_tambahan);
+      }
+      return {
+        ...reg,
+        ikutMalam,
+        shadaqahMalam,
+        alokasiInfak,
+        alokasiShadaqah,
+      };
+    });
+}
+
+function jumlahDataMalamBermasalah() {
+  return dataPendaftaranRealtime.filter(
+    (reg) => !Array.isArray(reg.peserta) || !malamPendaftaranValid(reg),
+  ).length;
+}
+
+function jumlahShadaqahTanpaMalam() {
+  return dataPendaftaranRealtime.filter(
+    (reg) =>
+      bacaNominalRekap(reg.infak_tambahan) !== 0 &&
+      malamWaktuPendaftaran(reg) === null,
+  ).length;
 }
 
 function hitungRekap(pendaftaran) {
@@ -1782,6 +1987,43 @@ function hitungRekap(pendaftaran) {
   return hasil;
 }
 
+function hitungRekapMalam(data) {
+  const peserta = data.filter((reg) => reg.ikutMalam);
+  const donasi = data.filter((reg) => reg.shadaqahMalam);
+  const rekap = hitungRekap(
+    peserta.map((reg) => ({
+      ...reg,
+      nominal_infak: reg.alokasiInfak,
+      infak_tambahan: 0,
+    })),
+  );
+  const rekapDonasi = hitungRekap(
+    donasi.map((reg) => ({
+      ...reg,
+      peserta: [],
+      nominal_infak: reg.alokasiShadaqah,
+      infak_tambahan: reg.alokasiShadaqah,
+    })),
+  );
+  rekap.uangShadaqah = rekapDonasi.uangShadaqah;
+  rekap.uangTotal += rekapDonasi.uangTotal;
+  Object.keys(rekap.uangMetode).forEach((metode) => {
+    rekap.uangMetode[metode] += rekapDonasi.uangMetode[metode];
+  });
+  rekap.metodeTidakDiketahui += rekapDonasi.metodeTidakDiketahui;
+  rekap.uangMetodeTidakDiketahui += rekapDonasi.uangMetodeTidakDiketahui;
+  rekap.perluPeriksa += rekapDonasi.perluPeriksa;
+  rekap.uangAman =
+    rekap.uangAman &&
+    rekapDonasi.uangAman &&
+    [
+      rekap.uangTotal,
+      rekap.uangMetodeTidakDiketahui,
+      ...Object.values(rekap.uangMetode),
+    ].every(Number.isSafeInteger);
+  return rekap;
+}
+
 function formatPersentase(jumlah, total) {
   return (total ? (jumlah * 100) / total : 0).toLocaleString("id-ID", {
     maximumFractionDigits: 1,
@@ -1792,8 +2034,120 @@ function formatTotalRekap(rekap, nominal) {
   return rekap.uangAman ? formatRupiah(nominal) : "Tidak tersedia";
 }
 
+function renderRekapMalam() {
+  const aktif = malamAktifRekap();
+  const pilihan = document.getElementById("pilihMalamRekap").value;
+  const malam = pilihan || aktif;
+  malamRekapTerakhir = aktif;
+  const status = document.getElementById("statusRekapMalam");
+  const ids = [
+    "malamTotalRombongan",
+    "malamTotalPeserta",
+    "malamDewasa",
+    "malamRemaja",
+    "malamAnak",
+    "malamAnggrek3",
+    "malamAnggrek2",
+    "malamNewAnggrek3",
+    "malamLuar",
+    "malamUangPendaftaran",
+    "malamUangShadaqah",
+    "malamUangTotal",
+    "malamUangTunai",
+    "malamUangQris",
+    "malamUangTransfer",
+  ];
+  if (
+    statusDataPendaftaran !== "siap" ||
+    mulaiJadwalRekap() === null ||
+    !malam
+  ) {
+    ids.forEach((id) => {
+      document.getElementById(id).textContent = "-";
+    });
+    document.getElementById("statusNominalMalam").textContent = "";
+    if (statusDataPendaftaran === "gagal") {
+      status.textContent = "Data pendaftaran gagal dimuat. Muat ulang halaman.";
+    } else if (
+      statusDataPendaftaran === "memuat" ||
+      statusJadwalRekap === "memuat"
+    ) {
+      status.textContent = "Memuat data dan jadwal malam...";
+    } else if (statusJadwalRekap === "gagal") {
+      status.textContent = "Jadwal malam gagal dimuat. Muat ulang halaman.";
+    } else if (!tanggalMalam21Rekap) {
+      status.textContent =
+        "Atur tanggal mulai Malam 21 untuk menampilkan rekap.";
+    } else if (mulaiJadwalRekap() === null) {
+      status.textContent = "Jadwal Malam 21 tidak valid. Periksa pengaturan.";
+    } else {
+      status.textContent = "Saat ini di luar jadwal Malam 21 sampai Malam 30.";
+    }
+    return;
+  }
+  const data = siapkanDataRekapMalam(malam);
+  const rekap = hitungRekapMalam(data);
+  const bermasalah = jumlahDataMalamBermasalah();
+  const shadaqahTanpaMalam = jumlahShadaqahTanpaMalam();
+  const infoAktif = aktif
+    ? `Malam aktif: ${aktif}.`
+    : statusJadwalRekap === "gagal"
+      ? "Jadwal malam gagal dimuat."
+      : statusJadwalRekap === "memuat"
+        ? "Jadwal malam sedang dimuat."
+        : !tanggalMalam21Rekap
+          ? "Jadwal Malam 21 belum diatur."
+          : "Saat ini tidak ada malam aktif.";
+  status.textContent = `${
+    pilihan
+      ? `Rekap ${malam} (dipilih manual). ${infoAktif}`
+      : `Rekap ${malam} (malam aktif, 18.00 WIB hingga sebelum 18.00 WIB hari berikutnya).`
+  }${
+    bermasalah
+      ? ` ${bermasalah} pendaftaran memiliki data malam atau peserta tidak valid dan perlu diperiksa.`
+      : ""
+  }${
+    shadaqahTanpaMalam
+      ? ` ${shadaqahTanpaMalam} pendaftaran memiliki shadaqah yang belum dapat dialokasikan karena waktu pendaftaran tidak valid atau di luar jadwal.`
+      : ""
+  }`;
+  const kategori = (jumlah) =>
+    `${jumlah} (${formatPersentase(jumlah, rekap.totalPeserta)}%)`;
+  const nilai = {
+    malamTotalRombongan: data.filter((reg) => reg.ikutMalam).length,
+    malamTotalPeserta: rekap.totalPeserta,
+    malamDewasa: kategori(rekap.kategori.Dewasa),
+    malamRemaja: kategori(rekap.kategori.Remaja),
+    malamAnak: kategori(rekap.kategori["Anak-anak"]),
+    malamAnggrek3: rekap.wilayah.anggrek3,
+    malamAnggrek2: rekap.wilayah.anggrek2,
+    malamNewAnggrek3: rekap.wilayah.newAnggrek3,
+    malamLuar: rekap.wilayah.luar,
+    malamUangPendaftaran: formatTotalRekap(rekap, rekap.uangPendaftaran),
+    malamUangShadaqah: formatTotalRekap(rekap, rekap.uangShadaqah),
+    malamUangTotal: formatTotalRekap(rekap, rekap.uangTotal),
+    malamUangTunai: formatTotalRekap(rekap, rekap.uangMetode.Tunai),
+    malamUangQris: formatTotalRekap(rekap, rekap.uangMetode.QRIS),
+    malamUangTransfer: formatTotalRekap(
+      rekap,
+      rekap.uangMetode["Transfer BSI"],
+    ),
+  };
+  Object.entries(nilai).forEach(([id, isi]) => {
+    document.getElementById(id).textContent = isi;
+  });
+  document.getElementById("statusNominalMalam").textContent = rekap.uangAman
+    ? `${rekap.perluPeriksa} alokasi dengan nominal atau malam tidak valid tidak termasuk dalam total.${
+        rekap.metodeTidakDiketahui
+          ? ` ${rekap.metodeTidakDiketahui} alokasi memiliki metode tidak diketahui dan tidak termasuk dalam total per metode.`
+          : ""
+      }`
+    : "Total nominal terlalu besar untuk dihitung dengan aman.";
+}
+
 function renderTabelAdmin() {
   const tbody = document.getElementById("tbodyJamaah");
+  renderRekapMalam();
   if (statusDataPendaftaran !== "siap") {
     [
       "statTotalRombongan",
@@ -1872,7 +2226,6 @@ function renderTabelAdmin() {
   document.getElementById("statUangPeriksa").textContent = rekap.uangAman
     ? `${rekap.perluPeriksa} pendaftaran perlu diperiksa.${rekap.metodeTidakDiketahui ? ` ${rekap.metodeTidakDiketahui} pendaftaran (${formatRupiah(rekap.uangMetodeTidakDiketahui)}) memiliki metode pembayaran yang belum diketahui dan tidak termasuk dalam total per metode.` : ""}`
     : "Total nominal terlalu besar untuk dihitung dengan aman.";
-
   const filtered = dataPendaftaranRealtime.filter((item) => {
     const namaPesertaGabung = (item.peserta || [])
       .map((p) => p.nama)
@@ -2872,13 +3225,19 @@ async function verifikasiTiketNasi() {
 // =========================================================
 // EXPORT REKAP UNTUK LAPTOP & HP
 // =========================================================
-async function downloadRekapPdf() {
+async function downloadRekapPdf(perMalam = false) {
+  const malam = perMalam ? malamDipilihRekap() : null;
   if (statusDataPendaftaran !== "siap") {
     return alert(
       "Data pendaftaran belum berhasil dimuat. Periksa koneksi dan muat ulang halaman.",
     );
   }
-  if (dataPendaftaranRealtime.length === 0) {
+  if (perMalam && (!malam || mulaiJadwalRekap() === null)) {
+    return alert(
+      "Rekap malam tidak tersedia. Pilih malam dan periksa jadwal Malam 21.",
+    );
+  }
+  if (!perMalam && dataPendaftaranRealtime.length === 0) {
     return alert("Belum ada data jama'ah untuk diunduh.");
   }
   if (!window.jspdf?.jsPDF) {
@@ -2903,14 +3262,25 @@ async function downloadRekapPdf() {
       );
     }
 
-    const rekap = hitungRekap(dataPendaftaranRealtime);
+    if (
+      perMalam &&
+      (statusDataPendaftaran !== "siap" ||
+        !malam ||
+        mulaiJadwalRekap() === null)
+    ) {
+      throw new Error("Data atau jadwal rekap malam tidak tersedia.");
+    }
+    const dataPdf = perMalam
+      ? siapkanDataRekapMalam(malam)
+      : dataPendaftaranRealtime;
+    const rekap = perMalam ? hitungRekapMalam(dataPdf) : hitungRekap(dataPdf);
     const kategoriTeks = (jumlah) =>
       `${jumlah} (${formatPersentase(jumlah, rekap.totalPeserta)}%)`;
     const kotakRingkasan = [
       {
         judul: "PESERTA & KATEGORI",
         baris: [
-          `Pendaftaran: ${dataPendaftaranRealtime.length}`,
+          `Pendaftaran: ${perMalam ? dataPdf.filter((reg) => reg.ikutMalam).length : dataPdf.length}`,
           `Total peserta: ${rekap.totalPeserta}`,
           `Dewasa: ${kategoriTeks(rekap.kategori.Dewasa)}`,
           `Remaja: ${kategoriTeks(rekap.kategori.Remaja)}`,
@@ -2930,14 +3300,20 @@ async function downloadRekapPdf() {
       },
       {
         judul: "NOMINAL TERCATAT",
-        baris: [
-          `Pendaftaran I'tikaf: ${formatTotalRekap(rekap, rekap.uangPendaftaran)}`,
-          `Shadaqah: ${formatTotalRekap(rekap, rekap.uangShadaqah)}`,
-          `Total keseluruhan: ${formatTotalRekap(rekap, rekap.uangTotal)}`,
-        ],
+        baris: perMalam
+          ? [
+              `Pendaftaran I'tikaf: ${formatTotalRekap(rekap, rekap.uangPendaftaran)}`,
+              `Shadaqah: ${formatTotalRekap(rekap, rekap.uangShadaqah)}`,
+              `Total malam terpilih: ${formatTotalRekap(rekap, rekap.uangTotal)}`,
+            ]
+          : [
+              `Pendaftaran I'tikaf: ${formatTotalRekap(rekap, rekap.uangPendaftaran)}`,
+              `Shadaqah: ${formatTotalRekap(rekap, rekap.uangShadaqah)}`,
+              `Total keseluruhan: ${formatTotalRekap(rekap, rekap.uangTotal)}`,
+            ],
       },
       {
-        judul: "PEMASUKAN PER METODE",
+        judul: perMalam ? "ALOKASI PER METODE" : "PEMASUKAN PER METODE",
         baris: [
           "Termasuk shadaqah",
           `Tunai: ${formatTotalRekap(rekap, rekap.uangMetode.Tunai)}`,
@@ -2947,10 +3323,25 @@ async function downloadRekapPdf() {
       },
     ];
     const catatanRingkasan = [
-      `${rekap.perluPeriksa} pendaftaran dengan nominal bermasalah tidak termasuk dalam total. Nominal belum tentu telah diterima.`,
+      ...(perMalam
+        ? [
+            "Berdasarkan data pendaftaran saat ini, bukan arsip atau kehadiran. Infak dibagi sesuai malam terdaftar; shadaqah dicatat pada malam waktu pendaftaran disimpan. Sebelum Malam 21 dicatat pada Malam 21.",
+            ...(jumlahDataMalamBermasalah()
+              ? [
+                  `${jumlahDataMalamBermasalah()} pendaftaran memiliki data malam atau peserta tidak valid dan perlu diperiksa.`,
+                ]
+              : []),
+            ...(jumlahShadaqahTanpaMalam()
+              ? [
+                  `${jumlahShadaqahTanpaMalam()} pendaftaran memiliki shadaqah yang belum dapat dialokasikan karena waktu pendaftaran tidak valid atau di luar jadwal.`,
+                ]
+              : []),
+          ]
+        : []),
+      `${rekap.perluPeriksa} ${perMalam ? "alokasi" : "pendaftaran"} dengan nominal${perMalam ? " atau malam" : ""} bermasalah tidak termasuk dalam total. Nominal belum tentu telah diterima.`,
       ...(rekap.metodeTidakDiketahui
         ? [
-            `${rekap.metodeTidakDiketahui} pendaftaran (${formatTotalRekap(rekap, rekap.uangMetodeTidakDiketahui)}) memiliki metode pembayaran yang belum diketahui dan tidak termasuk dalam total per metode.`,
+            `${rekap.metodeTidakDiketahui} ${perMalam ? "alokasi" : "pendaftaran"} (${formatTotalRekap(rekap, rekap.uangMetodeTidakDiketahui)}) memiliki metode pembayaran yang belum diketahui dan tidak termasuk dalam total per metode.`,
           ]
         : []),
     ];
@@ -2984,9 +3375,17 @@ async function downloadRekapPdf() {
       hour: "2-digit",
       minute: "2-digit",
     }).format(new Date());
-    const baris = dataPendaftaranRealtime.map((reg, index) => {
-      const peserta = Array.isArray(reg.peserta) ? reg.peserta : [];
-      const tanggal = new Date(reg.tanggal_daftar);
+    const baris = dataPdf.map((reg, index) => {
+      const peserta =
+        (!perMalam || reg.ikutMalam) && Array.isArray(reg.peserta)
+          ? reg.peserta
+          : [];
+      const waktuDaftar = perMalam
+        ? (reg.created_at ?? reg.tanggal_daftar)
+        : reg.tanggal_daftar;
+      const tanggal = new Date(waktuDaftar || NaN);
+      const infak = reg.ikutMalam ? reg.alokasiInfak : 0;
+      const shadaqah = reg.shadaqahMalam ? reg.alokasiShadaqah : 0;
       const tanggalDaftar = Number.isNaN(tanggal.getTime())
         ? "Tanggal tidak tersedia"
         : new Intl.DateTimeFormat("id-ID", {
@@ -3006,10 +3405,15 @@ async function downloadRekapPdf() {
             (p) =>
               `${p.nama} (${p.jk || "-"}, ${KATEGORI_PESERTA.includes(p.kategori) ? p.kategori : "kategori belum diketahui"})\n${p.id_tiket || "-"}`,
           )
-          .join("\n\n") || "-",
+          .join("\n\n") ||
+          (perMalam && !reg.ikutMalam
+            ? "Shadaqah saja; peserta tidak terdaftar pada malam ini."
+            : "-"),
         Array.isArray(reg.malam_ke) ? reg.malam_ke.join("\n") : "-",
         peserta.map((p) => `${p.nama}: ${statusNasi(p)}`).join("\n\n") || "-",
-        `${reg.metode_bayar || "-"}\nPembayaran: ${formatRupiah(reg.nominal_infak || 0)}\nShadaqah Sahur Untuk Sahabat Muslim: ${formatRupiah(reg.infak_tambahan || 0)}${nominalRekapValid(reg) ? "" : "\nNominal perlu diperiksa"}`,
+        perMalam
+          ? `${reg.metode_bayar || "-"}\nPendaftaran: ${infak === null ? "Perlu diperiksa" : formatRupiah(infak)}\nShadaqah: ${shadaqah === null ? "Perlu diperiksa" : formatRupiah(shadaqah)}\n${infak === null || shadaqah === null ? "Nominal perlu diperiksa" : `Total: ${formatRupiah(infak + shadaqah)}`}`
+          : `${reg.metode_bayar || "-"}\nPembayaran: ${formatRupiah(reg.nominal_infak || 0)}\nShadaqah Sahur Untuk Sahabat Muslim: ${formatRupiah(reg.infak_tambahan || 0)}${nominalRekapValid(reg) ? "" : "\nNominal perlu diperiksa"}`,
       ];
     });
 
@@ -3086,7 +3490,11 @@ async function downloadRekapPdf() {
         pdf.setTextColor(255, 255, 255);
         pdf.setFont("helvetica", "bold");
         pdf.setFontSize(15);
-        pdf.text("REKAP PENDAFTARAN I'TIKAF", 12 + lebarLogo + 4, 10);
+        pdf.text(
+          `REKAP PENDAFTARAN I'TIKAF${perMalam ? ` - ${malam.toUpperCase()}` : ""}`,
+          12 + lebarLogo + 4,
+          10,
+        );
         pdf.setFont("helvetica", "normal");
         pdf.setFontSize(9);
         pdf.text("Masjid Al-Falah Grand Depok City", 12 + lebarLogo + 4, 17);
@@ -3136,8 +3544,16 @@ async function downloadRekapPdf() {
         });
       },
     });
+    const mulaiJadwal = Date.parse(`${tanggalMalam21Rekap}T00:00:00Z`);
+    const tanggalPdf = perMalam
+      ? statusJadwalRekap === "siap" && Number.isFinite(mulaiJadwal)
+        ? `_${new Date(mulaiJadwal + (Number(malam.slice(6)) - 21) * 86400000).toISOString().slice(0, 10)}`
+        : ""
+      : `_${new Date().toISOString().slice(0, 10)}`;
     pdf.save(
-      `Rekap_Itikaf_Masjid_AlFalah_${new Date().toISOString().slice(0, 10)}.pdf`,
+      perMalam
+        ? `Rekap_Itikaf_${malam.replace(" ", "_")}${tanggalPdf}.pdf`
+        : `Rekap_Itikaf_Masjid_AlFalah${tanggalPdf}.pdf`,
     );
   } catch (error) {
     console.error("Gagal membuat rekap PDF:", error);

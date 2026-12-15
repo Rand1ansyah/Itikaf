@@ -11,7 +11,7 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="itikaf.css?v=kelola-peserta-1" />
+    <link rel="stylesheet" href="itikaf.css?v=cetak-peserta-1" />
     <!-- Library Supabase, QRCode, SheetJS, dan PDF -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -665,7 +665,7 @@
             </div>
 
             <div class="glass-card admin-recap-card">
-              <h3>📊 Rekap & Download Data</h3>
+              <h3>📊 Rekap Keseluruhan & Download Data</h3>
               <div class="rekap-body">
                 <div class="rekap-stats-grid rekap-total-grid">
                   <div class="stat-pill">
@@ -761,6 +761,119 @@
                 onclick="downloadRekapPdf()"
               >
                 📄 Download Rekap PDF
+              </button>
+            </div>
+
+            <div class="glass-card admin-recap-card">
+              <h3>📊 Rekap Peserta per Malam</h3>
+              <div class="form-group">
+                <label for="pilihMalamRekap">Pilih malam rekap</label>
+                <select id="pilihMalamRekap">
+                  <option value="">Otomatis: malam aktif</option>
+                  <option value="Malam 21">Malam 21</option>
+                  <option value="Malam 22">Malam 22</option>
+                  <option value="Malam 23">Malam 23</option>
+                  <option value="Malam 24">Malam 24</option>
+                  <option value="Malam 25">Malam 25</option>
+                  <option value="Malam 26">Malam 26</option>
+                  <option value="Malam 27">Malam 27</option>
+                  <option value="Malam 28">Malam 28</option>
+                  <option value="Malam 29">Malam 29</option>
+                  <option value="Malam 30">Malam 30</option>
+                </select>
+              </div>
+              <p id="statusRekapMalam" class="sub-info" role="status">
+                Memuat data dan jadwal malam...
+              </p>
+              <p class="sub-info">
+                Berdasarkan data pendaftaran saat ini, bukan kehadiran atau
+                arsip. Pilihan otomatis berganti pukul 18.00 WIB sesuai jadwal
+                Malam 21. Pastikan jam perangkat benar.
+              </p>
+              <div class="rekap-body">
+                <div class="rekap-stats-grid rekap-total-grid">
+                  <div class="stat-pill">
+                    <span id="malamTotalRombongan">-</span
+                    ><small>Pendaftar/PJ</small>
+                  </div>
+                  <div class="stat-pill">
+                    <span id="malamTotalPeserta">-</span
+                    ><small>Total Jama'ah</small>
+                  </div>
+                </div>
+                <h4>Kelompok peserta</h4>
+                <div class="rekap-stats-grid">
+                  <div class="stat-pill">
+                    <span id="malamDewasa">-</span><small>Dewasa</small>
+                  </div>
+                  <div class="stat-pill">
+                    <span id="malamRemaja">-</span><small>Remaja</small>
+                  </div>
+                  <div class="stat-pill">
+                    <span id="malamAnak">-</span><small>Anak-anak</small>
+                  </div>
+                </div>
+                <h4>Area Domisili Peserta (sesuai wilayah PJ)</h4>
+                <div class="rekap-stats-grid">
+                  <div class="stat-pill">
+                    <span id="malamAnggrek3">-</span
+                    ><small>Cluster Anggrek 3</small>
+                  </div>
+                  <div class="stat-pill">
+                    <span id="malamAnggrek2">-</span
+                    ><small>Cluster Anggrek 2</small>
+                  </div>
+                  <div class="stat-pill">
+                    <span id="malamNewAnggrek3">-</span
+                    ><small>Cluster New Anggrek 3</small>
+                  </div>
+                  <div class="stat-pill">
+                    <span id="malamLuar">-</span><small>Jama'ah</small>
+                  </div>
+                </div>
+                <h4>Rekap nominal tercatat per malam</h4>
+                <div class="rekap-stats-grid">
+                  <div class="stat-pill">
+                    <span id="malamUangPendaftaran">-</span
+                    ><small>Pendaftaran I'tikaf</small>
+                  </div>
+                  <div class="stat-pill">
+                    <span id="malamUangShadaqah">-</span
+                    ><small>Shadaqah sahur</small>
+                  </div>
+                  <div class="stat-pill">
+                    <span id="malamUangTotal">-</span
+                    ><small>Total malam terpilih</small>
+                  </div>
+                </div>
+                <h4>Alokasi pembayaran berdasarkan metode</h4>
+                <div class="rekap-stats-grid">
+                  <div class="stat-pill">
+                    <span id="malamUangTunai">-</span><small>Tunai</small>
+                  </div>
+                  <div class="stat-pill">
+                    <span id="malamUangQris">-</span><small>QRIS</small>
+                  </div>
+                  <div class="stat-pill">
+                    <span id="malamUangTransfer">-</span><small>Transfer</small>
+                  </div>
+                </div>
+                <p id="statusNominalMalam" class="sub-info" role="status"></p>
+                <p class="sub-info">
+                  Infak pendaftaran dibagi rata menurut malam yang dipilih; sisa
+                  rupiah diberikan ke malam terakhir. Shadaqah dicatat
+                  seluruhnya pada malam waktu pendaftaran disimpan (sebelum
+                  Malam 21 dicatat pada Malam 21), meskipun peserta memilih
+                  malam lain. Total per metode mencakup shadaqah. Alokasi
+                  berdasarkan isian, bukan bukti penerimaan.
+                </p>
+              </div>
+              <button
+                type="button"
+                class="btn-excel btn-pdf"
+                onclick="downloadRekapPdf(true)"
+              >
+                📄 Download Rekap PDF Malam Terpilih
               </button>
             </div>
           </div>
@@ -1051,6 +1164,32 @@
             </div>
           </div>
           <dialog
+            id="cetakPesertaModal"
+            class="rekap-edit-modal"
+            aria-labelledby="cetakPesertaTitle"
+          >
+            <form id="formCetakPeserta">
+              <h3 id="cetakPesertaTitle">Pilih Peserta untuk Cetak Ulang</h3>
+              <p id="cetakPesertaInfo" class="sub-info"></p>
+              <label class="checkbox-inline">
+                <input id="pilihSemuaCetakPeserta" type="checkbox" />
+                Pilih semua peserta
+              </label>
+              <div id="daftarCetakPeserta" class="cetak-peserta-list"></div>
+              <p id="statusCetakPeserta" class="sub-info" role="alert"></p>
+              <div class="rekap-edit-actions">
+                <button type="submit" class="btn-gold">Cetak Pilihan</button>
+                <button
+                  type="button"
+                  id="batalCetakPeserta"
+                  class="btn-secondary-sm"
+                >
+                  Batal
+                </button>
+              </div>
+            </form>
+          </dialog>
+          <dialog
             id="editPesertaModal"
             class="rekap-edit-modal"
             aria-labelledby="editPesertaTitle"
@@ -1207,6 +1346,6 @@
     <!-- Area Khusus Cetak Thermal Bluetooth 58mm -->
     <div id="printArea" class="print-only"></div>
 
-    <script src="itikaf.js?v=perbaiki-data-pj-2"></script>
+    <script src="itikaf.js?v=shadaqah-waktu-daftar-1"></script>
   </body>
 </html>
